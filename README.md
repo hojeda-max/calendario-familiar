@@ -1,0 +1,75 @@
+# Calendario familiar
+
+Centro de organización familiar para una tablet fija en la cocina (y también iPad, iPhone y computadoras).
+Diseño propio, inspirado en las pantallas familiares tipo "Skylight", con **Google Calendar como almacenamiento y sincronización** de los eventos.
+
+- Interfaz en español, formato 24 h, semana que empieza el lunes, zona `America/Argentina/Buenos_Aires`.
+- Aplicación web progresiva (PWA) instalable, que funciona sin conexión con los últimos datos.
+- Privada: solo entran las cuentas de Google autorizadas y los dispositivos vinculados con código.
+
+## Estado
+
+**Etapa 1 (calendario funcional): implementada.** Ver [docs/BITACORA.md](docs/BITACORA.md) para funcionalidades, pendientes y decisiones.
+
+| Documento | Contenido |
+|---|---|
+| [docs/BITACORA.md](docs/BITACORA.md) | Funcionalidades implementadas, pendientes y próximas etapas |
+| [docs/DECISIONES.md](docs/DECISIONES.md) | Registro de decisiones técnicas |
+| [docs/GOOGLE.md](docs/GOOGLE.md) | Cómo crear las credenciales de Google (sin reautorizar cada 7 días) |
+| [docs/TABLET.md](docs/TABLET.md) | Cómo configurar una tablet Android como pantalla dedicada |
+| [docs/COSTOS.md](docs/COSTOS.md) | Costos estimados de infraestructura |
+| [docs/INVESTIGACION.md](docs/INVESTIGACION.md) | Investigación de referencia (Skylight Calendar) |
+
+## Arquitectura
+
+```
+Navegador / PWA (React + TypeScript + Tailwind)
+   │  caché local (IndexedDB) + service worker + cola de cambios sin conexión
+   ▼
+Servidor Node.js (Fastify)  ── sesiones, permisos, API propia, clima
+   │                    └──── Google Calendar API (OAuth 2.0, tokens cifrados)
+   ▼
+PostgreSQL (configuración, integrantes, sesiones, caché de eventos)
+```
+
+- `web/`: frontend (Vite, React 19, Tailwind 4, vite-plugin-pwa). Calendario propio, sin FullCalendar ni iframes de Google.
+- `server/`: backend (Fastify 5, `pg`, `zod`). Un solo proceso sirve la API y el frontend compilado.
+- Google Calendar es la fuente de verdad de los eventos; la base guarda una copia para mostrar rápido y sin conexión.
+
+## Variables de entorno (servidor)
+
+| Variable | Descripción |
+|---|---|
+| `DATABASE_URL` | Conexión a PostgreSQL (en Railway: `${{Postgres.DATABASE_URL}}`) |
+| `APP_URL` | URL pública, por ejemplo `https://app-production-cb4f3fbf.up.railway.app` |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Cliente OAuth de Google (ver docs/GOOGLE.md) |
+| `ENCRYPTION_KEY` | Frase larga aleatoria para cifrar los tokens de Google en la base |
+| `ADMIN_EMAILS` | Correos que entran como administradores la primera vez (separados por coma) |
+| `NODE_ENV` | `production` |
+
+## Desarrollo local
+
+Requisitos: Node 22 y PostgreSQL.
+
+```bash
+cd server && npm install && npm run dev      # API en http://localhost:8080 (base: postgres://cal:cal@localhost:5432/cal)
+cd web && npm install && npm run dev         # interfaz en http://localhost:5173 (redirige /api al servidor)
+```
+
+Sin credenciales de Google se puede probar la interfaz con **"Ver demostración"** en la pantalla de inicio (datos ficticios, solo en ese navegador).
+
+## Pruebas
+
+```bash
+cd server
+npm test                          # 15 pruebas de integración contra un Google Calendar simulado
+cd ../web && npm run build && cd ../server
+npx tsx test/e2e-browser.ts       # prueba en Chromium real: crear/editar/eliminar, sin conexión, cola pendiente
+```
+
+Las pruebas usan un servidor simulado de Google (`server/test/mock-google.ts`) que reproduce syncToken incremental,
+eventos recurrentes con excepciones, cancelaciones, `If-Match`/etag, 410 Gone e `invalid_grant`.
+
+## Despliegue
+
+Railway construye la imagen con el `Dockerfile` de la raíz en cada push a `main`.

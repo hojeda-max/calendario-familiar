@@ -1,0 +1,22 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import './index.css';
+import App from './App';
+import { init } from './lib/store';
+import { setupPWA } from './lib/pwa';
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);
+init();
+setupPWA();
+
+// Recarga preventiva diaria de madrugada (4 a 5 h) para la tablet que queda siempre encendida:
+// libera memoria acumulada después de días abierta. Solo si nadie está usando un formulario.
+const bootedAt = Date.now();
+setInterval(() => {
+  const h = new Date().getHours();
+  if (h === 4 && Date.now() - bootedAt > 6 * 3600_000 && !document.querySelector('[role=dialog]') && navigator.onLine) location.reload();
+}, 5 * 60_000);

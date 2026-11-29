@@ -1,0 +1,157 @@
+import { useState, type ReactNode } from 'react';
+import { CalendarDays, CheckSquare, Home, Image, Settings, ShoppingCart, Sparkles, UtensilsCrossed, RefreshCw, WifiOff, AlertTriangle, CloudUpload } from 'lucide-react';
+import { navigate, usePath } from '../lib/router';
+import { forceSync, useStore } from '../lib/store';
+import { useMinute } from '../lib/hooks';
+import { fmtLongDate, fmtShortDate, localDate, localTime } from '../lib/time';
+import { Sheet } from './ui';
+import { useWeather, WeatherForecast, WeatherNow } from './Weather';
+
+export const NAV = [
+  { path: '/', label: 'Inicio', Icon: Home },
+  { path: '/calendario', label: 'Calendario', Icon: CalendarDays },
+  { path: '/tareas', label: 'Tareas', Icon: CheckSquare, module: 'tasks' },
+  { path: '/compras', label: 'Compras', Icon: ShoppingCart, module: 'shopping' },
+  { path: '/menu', label: 'Menú', Icon: UtensilsCrossed, module: 'meals' },
+  { path: '/rutinas', label: 'Rutinas', Icon: Sparkles, module: 'routines' },
+  { path: '/fotos', label: 'Fotos', Icon: Image, module: 'photos' },
+] as const;
+
+function useNav() {
+  const modules = useStore((s) => s.boot?.settings.modules);
+  return NAV.filter((n) => !('module' in n) || modules?.[n.module as keyof typeof modules]);
+}
+
+function fmtWhen(d: Date, tz: string) {
+  const sameDay = localDate(d, tz) === localDate(new Date(), tz);
+  return sameDay ? localTime(d, tz) : `${d.toLocaleDateString('es-AR', { timeZone: tz, day: 'numeric', month: 'short' })} ${localTime(d, tz)}`;
+}
+
+function SyncIndicator() {
+  const online = useStore((s) => s.online);
+  const syncing = useStore((s) => s.syncing);
+  const lastSyncedAt = useStore((s) => s.lastSyncedAt);
+  const lastContactAt = useStore((s) => s.lastContactAt);
+  const outbox = useStore((s) => s.outbox.length);
+  const reauth = useStore((s) => s.needsReauth);
+  const tz = useStore((s) => s.boot?.settings.timeZone ?? 'America/Argentina/Buenos_Aires');
+  const ref = online ? lastSyncedAt ?? lastContactAt : lastContactAt;
+  const when = ref ? fmtWhen(new Date(ref), tz) : '—';
+  let Icon = RefreshCw;
+  let color = 'text-ink-3';
+  let text = `Sincronizado ${when}`;
+  if (!online) {
+    Icon = WifiOff;
+    color = 'text-danger';
+    text = `Sin conexión · datos de las ${when}`;
+  } else if (reauth) {
+    Icon = AlertTriangle;
+    color = 'text-danger';
+    text = 'Revisar cuenta de Google';
+  } else if (outbox) {
+    Icon = CloudUpload;
+    color = 'text-accent';
+    text = `${outbox} cambio${outbox > 1 ? 's' : ''} pendiente${outbox > 1 ? 's' : ''}`;
+  }
+  return (
+    <button
+      onClick={() => (reauth ? navigate('/configuracion/calendarios') : forceSync())}
+      className={`flex min-h-12 items-center gap-2 rounded-full px-3 text-sm font-semibold ${color}`}
+      title="Tocá para sincronizar ahora"
+    >
+      <Icon size={18} className={syncing ? 'animate-spin' : ''} aria-hidden />
+      <span className="hidden lg:inline">{text}</span>
+    </button>
+  );
+}
+
+function Header() {
+  const now = useMinute();
+  const boot = useStore((s) => s.boot)!;
+  const demo = useStore((s) => s.demo);
+  const tz = boot.settings.timeZone;
+  const weather = useWeather();
+  const [wOpen, setWOpen] = useState(false);
+  return (
+    <header className="safe-top flex items-center gap-4 px-4 pb-1 pt-2 sm:px-6 sm:pt-3">
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-bold uppercase tracking-wider text-accent sm:text-base">
+          {boot.settings.householdName}
+          {demo && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-xs normal-case tracking-normal">Modo demostración</span>}
+        </div>
+        <div className="hidden truncate text-2xl font-extrabold sm:block">{fmtLongDate(localDate(now, tz))}</div>
+        <div className="truncate text-lg font-extrabold sm:hidden">{fmtShortDate(localDate(now, tz))}</div>
+      </div>
+      <div className="tabular text-2xl font-extrabold tracking-tight sm:text-5xl" aria-label="Hora actual">
+        {localTime(now, tz)}
+      </div>
+      <div className="flex items-center justify-end gap-0 sm:flex-1 sm:gap-3">
+        {weather?.current && (
+          <button onClick={() => setWOpen(true)} className="rounded-2xl px-2 py-1 active:bg-surface-2" aria-label="Ver pronóstico">
+            <WeatherNow w={weather} compact={window.innerWidth < 640} />
+          </button>
+        )}
+        <SyncIndicator />
+        <button onClick={() => navigate('/configuracion')} className="grid h-12 w-12 place-items-center rounded-full text-ink-2 active:bg-surface-2" aria-label="Configuración">
+          <Settings size={26} />
+        </button>
+      </div>
+      <Sheet open={wOpen} onClose={() => setWOpen(false)} title={`Clima · ${boot.settings.weather.name}`}>
+        {weather && <WeatherForecast w={weather} />}
+      </Sheet>
+    </header>
+  );
+}
+
+function NavRail() {
+  const path = usePath();
+  const items = useNav();
+  return (
+    <nav className="hidden w-24 shrink-0 flex-col items-center gap-1 py-2 sm:flex" aria-label="Módulos">
+      {items.map(({ path: p, label, Icon }) => {
+        const active = p === '/' ? path === '/' : path.startsWith(p);
+        return (
+          <button
+            key={p}
+            onClick={() => navigate(p)}
+            className={`flex w-20 flex-col items-center gap-1 rounded-2xl py-2.5 text-sm font-bold transition ${active ? 'bg-surface text-accent shadow-soft' : 'text-ink-2 active:bg-surface'}`}
+          >
+            <Icon size={28} strokeWidth={active ? 2.4 : 1.9} aria-hidden />
+            {label}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+function BottomNav() {
+  const path = usePath();
+  const items = useNav().slice(0, 5);
+  return (
+    <nav className="safe-bottom flex shrink-0 border-t border-line bg-surface sm:hidden" aria-label="Módulos">
+      {items.map(({ path: p, label, Icon }) => {
+        const active = p === '/' ? path === '/' : path.startsWith(p);
+        return (
+          <button key={p} onClick={() => navigate(p)} className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-bold ${active ? 'text-accent' : 'text-ink-3'}`}>
+            <Icon size={24} strokeWidth={active ? 2.4 : 1.9} aria-hidden />
+            {label}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function Shell({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex h-full flex-col">
+      <Header />
+      <div className="flex min-h-0 flex-1">
+        <NavRail />
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col pb-0 pr-0 sm:pb-3 sm:pr-3">{children}</main>
+      </div>
+      <BottomNav />
+    </div>
+  );
+}

@@ -1,0 +1,390 @@
+// Estado global liviano (sin librerías): datos del hogar, eventos en caché,
+// conexión, cola de cambios sin conexión y avisos.
+import { useSyncExternalStore } from 'react';
+import { api, ApiError, OfflineError } from './api';
+import { idbClear, idbGet, idbSet } from './idb';
+import type { Bootstrap, CalEvent, EventInput } from './types';
+import { demoBootstrap, demoEvents } from './demo';
+import { addDays, localDate, zonedToUtc } from './time';
+
+export interface Toast {
+  id: number;
+  text: string;
+  kind: 'info' | 'error' | 'ok';
+}
+
+interface OutboxOp {
+  opId: string;
+  type: 'create' | 'update' | 'delete';
+  eventId?: number | string;
+  body?: unknown;
+  scope?: 'single' | 'all';
+  label: string;
+}
+
+interface State {
+  status: 'loading' | 'anon' | 'ready';
+  loginError: string | null;
+  boot: Bootstrap | null;
+  demo: boolean;
+  events: CalEvent[];
+  eventsVersion: number; // cambia cada vez que cambia la lista local
+  online: boolean;
+  lastSyncedAt: string | null;
+  lastContactAt: string | null;
+  syncing: boolean;
+  needsReauth: number;
+  outbox: OutboxOp[];
+  toasts: Toast[];
+  googleConfigured: boolean;
+}
+
+let state: State = {
+  status: 'loading',
+  loginError: null,
+  boot: null,
+  demo: false,
+  events: [],
+  eventsVersion: 0,
+  online: navigator.onLine,
+  lastSyncedAt: null,
+  lastContactAt: null,
+  syncing: false,
+  needsReauth: 0,
+  outbox: [],
+  toasts: [],
+  googleConfigured: true,
+};
+const listeners = new Set<() => void>();
+function set(patch: Partial<State>) {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l());
+}
+export const getState = () => state;
+export function useStore<T>(sel: (s: State) => T): T {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => sel(state),
+  );
+}
+
+let toastId = 0;
+export function toast(text: string, kind: Toast['kind'] = 'info') {
+  const t = { id: ++toastId, text, kind };
+  set({ toasts: [...state.toasts, t].slice(-3) });
+  setTimeout(() => set({ toasts: state.toasts.filter((x) => x.id !== t.id) }), kind === 'error' ? 7000 : 3500);
+}
+
+// ---------- Rango cargado ----------
+let currentRange: { start: string; end: string } | null = null; // ISO
+let knownVersion = -1;
+
+function persistEvents() {
+  if (state.demo) return;
+  idbSet('events', state.events);
+}
+function setEvents(events: CalEvent[]) {
+  set({ events, eventsVersion: state.eventsVersion + 1 });
+  persistEvents();
+}
+
+function mergeRange(fetched: CalEvent[], start: string, end: string) {
+  const s = Date.parse(start);
+  const e = Date.parse(end);
+  const keep = state.events.filter((ev) => ev.pending || !(Date.parse(ev.start_at) < e && Date.parse(ev.end_at) > s));
+  // Se limita la caché a ~3000 eventos para no crecer sin control.
+  const all = [...keep, ...fetched];
+  setEvents(all.length > 3000 ? all.slice(all.length - 3000) : all);
+}
+
+export async function loadRange(start: string, end: string, force = false) {
+  const same = currentRange && currentRange.start === start && currentRange.end === end;
+  currentRange = { start, end };
+  if (state.demo) return;
+  if (same && !force) return;
+  try {
+    const { events } = await api<{ events: CalEvent[] }>(`/api/events?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`);
+    if (currentRange.start !== start || currentRange.end !== end) return; // llegó tarde
+    mergeRange(events, start, end);
+    markOnline();
+  } catch (e) {
+    handleNetError(e);
+  }
+}
+
+function markOnline() {
+  const now = new Date().toISOString();
+  if (!state.demo) idbSet('lastContact', now);
+  if (!state.online) {
+    set({ online: true, lastContactAt: now });
+    flushOutbox();
+  } else set({ lastContactAt: now });
+}
+function handleNetError(e: unknown) {
+  if (e instanceof OfflineError || (e instanceof ApiError && e.status >= 502)) {
+    if (state.online) set({ online: false });
+    return;
+  }
+  if (e instanceof ApiError && e.status === 401) {
+    set({ status: 'anon', boot: null });
+    return;
+  }
+  if (e instanceof ApiError) toast(e.message, 'error');
+}
+
+// ---------- Inicio ----------
+export async function init() {
+  const params = new URLSearchParams(location.search);
+  const err = params.get('error');
+  if (err) {
+    set({ loginError: err });
+    toast(err, 'error');
+    params.delete('error');
+    history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : ''));
+  }
+  if (localStorage.getItem('cf-demo') === '1') return startDemo();
+
+  // Primero mostramos lo que haya en caché (arranque instantáneo y sin conexión).
+  const [cachedBoot, cachedEvents, outbox, lastContact] = await Promise.all([
+    idbGet<Bootstrap>('boot'),
+    idbGet<CalEvent[]>('events'),
+    idbGet<OutboxOp[]>('outbox'),
+    idbGet<string>('lastContact'),
+  ]);
+  if (cachedBoot) set({ boot: cachedBoot, status: 'ready', events: cachedEvents ?? [], outbox: outbox ?? [], lastSyncedAt: null, lastContactAt: lastContact ?? null });
+
+  try {
+    const boot = await api<Bootstrap>('/api/bootstrap');
+    applyBoot(boot);
+    markOnline();
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) {
+      const me = await api<{ googleConfigured: boolean }>('/api/me').catch(() => ({ googleConfigured: true }));
+      set({ status: 'anon', boot: null, googleConfigured: me.googleConfigured });
+      return;
+    }
+    set({ online: false });
+    if (!cachedBoot) set({ status: 'anon' });
+  }
+  startPolling();
+}
+
+function applyBoot(boot: Bootstrap) {
+  knownVersion = boot.version;
+  set({ boot, status: 'ready', googleConfigured: boot.googleConfigured, needsReauth: boot.accounts.filter((a) => a.status !== 'ok').length });
+  idbSet('boot', boot);
+}
+
+export async function refreshBoot() {
+  if (state.demo) return;
+  try {
+    applyBoot(await api<Bootstrap>('/api/bootstrap'));
+  } catch (e) {
+    handleNetError(e);
+  }
+}
+
+// ---------- Sondeo liviano de cambios ----------
+let pollTimer: number | undefined;
+function startPolling() {
+  window.clearInterval(pollTimer);
+  pollTimer = window.setInterval(poll, 30_000);
+  window.addEventListener('online', () => poll());
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && poll());
+}
+
+export async function poll() {
+  if (state.demo || state.status !== 'ready') return;
+  try {
+    const s = await api<{ version: number; lastSyncedAt: string | null; accountsNeedingReauth: number }>('/api/status', { timeoutMs: 15_000 });
+    markOnline();
+    set({ lastSyncedAt: s.lastSyncedAt, needsReauth: s.accountsNeedingReauth });
+    if (s.version !== knownVersion) {
+      await refreshBoot();
+      if (currentRange) await loadRange(currentRange.start, currentRange.end, true);
+    }
+    if (state.outbox.length) flushOutbox();
+  } catch (e) {
+    handleNetError(e);
+  }
+}
+
+export async function forceSync() {
+  if (state.demo) {
+    toast('En el modo demostración no hay sincronización real');
+    return;
+  }
+  set({ syncing: true });
+  try {
+    const r = await api<{ ok: boolean; errors: string[] }>('/api/sync', { method: 'POST', timeoutMs: 120_000 });
+    if (!r.ok) toast('Algunos calendarios no se pudieron sincronizar: ' + r.errors[0], 'error');
+    else toast('Calendarios sincronizados', 'ok');
+    await poll();
+  } catch (e) {
+    handleNetError(e);
+    if (e instanceof OfflineError) toast('Sin conexión: se sincronizará al volver Internet', 'error');
+  } finally {
+    set({ syncing: false });
+  }
+}
+
+// ---------- Cambios en eventos ----------
+const base32hex = '0123456789abcdefghijklmnopqrstuv';
+export const newClientId = () => {
+  const b = crypto.getRandomValues(new Uint8Array(20));
+  return Array.from(b, (x) => base32hex[x % 32]).join('');
+};
+
+function pendingEventFrom(input: EventInput, id: string | number, prev?: CalEvent): CalEvent {
+  const tz = state.boot!.settings.timeZone;
+  const start = input.allDay ? zonedToUtc(input.startDate, '00:00', tz) : zonedToUtc(input.startDate, input.startTime!, tz);
+  const end = input.allDay ? zonedToUtc(addDays(input.endDate, 1), '00:00', tz) : zonedToUtc(input.endDate, input.endTime!, tz);
+  return {
+    ...(prev ?? ({} as CalEvent)),
+    id,
+    calendar_id: input.calendarId,
+    google_id: prev?.google_id ?? String(id),
+    ical_uid: prev?.ical_uid ?? null,
+    recurring_event_id: prev?.recurring_event_id ?? null,
+    summary: input.summary,
+    description: input.description,
+    location: input.location,
+    all_day: input.allDay,
+    start_at: start.toISOString(),
+    end_at: end.toISOString(),
+    start_date: input.allDay ? input.startDate : null,
+    end_date: input.allDay ? addDays(input.endDate, 1) : null,
+    original_start: prev?.original_start ?? null,
+    etag: prev?.etag ?? null,
+    html_link: prev?.html_link ?? null,
+    editable: true,
+    reminders: null,
+    series_recurrence: prev?.series_recurrence ?? null,
+    pending: prev ? 'update' : 'create',
+  };
+}
+
+async function saveOutbox(outbox: OutboxOp[]) {
+  set({ outbox });
+  if (!state.demo) await idbSet('outbox', outbox);
+}
+
+async function send(op: OutboxOp) {
+  if (op.type === 'create') return api('/api/events', { method: 'POST', body: op.body });
+  if (op.type === 'update') return api(`/api/events/${op.eventId}`, { method: 'PATCH', body: op.body });
+  return api(`/api/events/${op.eventId}?scope=${op.scope ?? 'single'}`, { method: 'DELETE' });
+}
+
+/** Ejecuta un cambio. Si no hay conexión, lo deja en la cola y lo muestra como pendiente. */
+async function mutate(op: OutboxOp, optimistic: () => void) {
+  if (state.demo) {
+    optimistic();
+    return true;
+  }
+  try {
+    await send(op);
+    markOnline();
+    await refreshAfterWrite();
+    return true;
+  } catch (e) {
+    if (e instanceof OfflineError || (e instanceof ApiError && e.status === 503 && !navigator.onLine)) {
+      set({ online: false });
+      optimistic();
+      await saveOutbox([...state.outbox, op]);
+      toast('Sin conexión: el cambio quedó pendiente y se enviará solo', 'info');
+      return true;
+    }
+    if (e instanceof ApiError && e.status === 409) await refreshAfterWrite();
+    toast(e instanceof Error ? e.message : 'No se pudo guardar', 'error');
+    return false;
+  }
+}
+
+async function refreshAfterWrite() {
+  if (currentRange) await loadRange(currentRange.start, currentRange.end, true);
+  const s = await api<{ version: number }>('/api/status').catch(() => null);
+  if (s) knownVersion = s.version;
+}
+
+let flushing = false;
+export async function flushOutbox() {
+  if (flushing || !state.outbox.length || state.demo) return;
+  flushing = true;
+  try {
+    let queue = [...state.outbox];
+    while (queue.length) {
+      const op = queue[0];
+      try {
+        await send(op);
+      } catch (e) {
+        if (e instanceof OfflineError) break;
+        toast(`No se pudo enviar "${op.label}": ${(e as Error).message}`, 'error');
+      }
+      queue = queue.slice(1);
+      await saveOutbox(queue);
+    }
+    if (!queue.length) {
+      setEvents(state.events.filter((e) => !e.pending));
+      await refreshAfterWrite();
+      toast('Cambios pendientes enviados', 'ok');
+    }
+  } finally {
+    flushing = false;
+  }
+}
+
+export function createEvent(input: EventInput) {
+  const clientId = newClientId();
+  const body = { ...input, clientId };
+  return mutate({ opId: clientId, type: 'create', body, label: input.summary }, () => {
+    const ev = pendingEventFrom(input, state.demo ? Date.now() : 'p-' + clientId);
+    if (state.demo) ev.pending = undefined;
+    setEvents([...state.events, ev]);
+  });
+}
+
+export function updateEvent(ev: CalEvent, input: EventInput, scope: 'single' | 'all') {
+  const body = { ...input, scope, etag: ev.etag ?? undefined };
+  return mutate({ opId: newClientId(), type: 'update', eventId: ev.id, body, label: input.summary }, () => {
+    const updated = pendingEventFrom(input, ev.id, ev);
+    if (state.demo) updated.pending = undefined;
+    setEvents(state.events.map((e) => (e.id === ev.id ? updated : e)));
+  });
+}
+
+export function deleteEvent(ev: CalEvent, scope: 'single' | 'all') {
+  return mutate({ opId: newClientId(), type: 'delete', eventId: ev.id, scope, label: ev.summary }, () => {
+    const seriesId = scope === 'all' ? ev.recurring_event_id : null;
+    setEvents(state.events.filter((e) => e.id !== ev.id && (!seriesId || e.recurring_event_id !== seriesId)));
+  });
+}
+
+// ---------- Sesión ----------
+export async function logout() {
+  await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+  await idbClear();
+  localStorage.removeItem('cf-demo');
+  location.href = '/';
+}
+
+export function startDemo() {
+  localStorage.setItem('cf-demo', '1');
+  const boot = demoBootstrap();
+  set({ demo: true, boot, status: 'ready', events: demoEvents(boot), online: true, lastSyncedAt: new Date().toISOString() });
+}
+export function exitDemo() {
+  localStorage.removeItem('cf-demo');
+  location.href = '/';
+}
+
+export function updateBootLocal(patch: Partial<Bootstrap>) {
+  if (!state.boot) return;
+  const boot = { ...state.boot, ...patch };
+  set({ boot });
+  if (!state.demo) idbSet('boot', boot);
+}
+
+export const todayStr = () => localDate(new Date(), state.boot?.settings.timeZone ?? 'America/Argentina/Buenos_Aires');

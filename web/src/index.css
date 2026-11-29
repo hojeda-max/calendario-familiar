@@ -1,0 +1,151 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/nunito/wght.css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme inline {
+  --font-sans: 'Nunito Variable', ui-rounded, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-today: var(--today);
+  --color-danger: var(--danger);
+}
+
+:root {
+  --bg: #f6f1ea;
+  --surface: #ffffff;
+  --surface-2: #fbf8f4;
+  --ink: #2b2621;
+  --ink-2: #6b625a;
+  --ink-3: #9a9087;
+  --line: #ebe4da;
+  --accent: #e2694f;
+  --accent-soft: #fde6df;
+  --accent-ink: #ffffff;
+  --today: #fff3ea;
+  --danger: #c8432f;
+  --shadow: 0 1px 2px rgb(60 40 20 / 0.06), 0 4px 14px rgb(60 40 20 / 0.06);
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  --bg: #161412;
+  --surface: #211e1b;
+  --surface-2: #29251f;
+  --ink: #f3eee8;
+  --ink-2: #b3a99f;
+  --ink-3: #82786f;
+  --line: #36302a;
+  --accent: #f08a6e;
+  --accent-soft: #3d2620;
+  --accent-ink: #1a0f0b;
+  --today: #2b221c;
+  --danger: #f07a66;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  color-scheme: dark;
+}
+
+/* Colores de integrantes: suave (fondo), fuerte (acento) y tinta (texto). */
+.m-blue { --m-soft: #dcebfb; --m-strong: #3b82c4; --m-ink: #163a5e; }
+.m-pink { --m-soft: #fbe1ec; --m-strong: #d9578f; --m-ink: #6b1e40; }
+.m-yellow { --m-soft: #fdf0c4; --m-strong: #d6a10f; --m-ink: #574000; }
+.m-green { --m-soft: #dcf1e0; --m-strong: #3e9f5a; --m-ink: #1c4a2a; }
+.m-purple { --m-soft: #ebe4fa; --m-strong: #7c5cc9; --m-ink: #3a2766; }
+.m-orange { --m-soft: #fde4d2; --m-strong: #e07b32; --m-ink: #5e2f0c; }
+.m-teal { --m-soft: #d4f0ec; --m-strong: #2a9d8f; --m-ink: #0f433c; }
+.m-red { --m-soft: #fadad6; --m-strong: #d2493f; --m-ink: #5c1914; }
+.m-gray { --m-soft: #ece9e5; --m-strong: #8a837c; --m-ink: #3a3632; }
+[data-theme='dark'] .m-blue { --m-soft: #1d3147; --m-strong: #6aaef0; --m-ink: #dcebfb; }
+[data-theme='dark'] .m-pink { --m-soft: #43202f; --m-strong: #f07bab; --m-ink: #fbe1ec; }
+[data-theme='dark'] .m-yellow { --m-soft: #3d3313; --m-strong: #f0c43c; --m-ink: #fdf0c4; }
+[data-theme='dark'] .m-green { --m-soft: #1d3a26; --m-strong: #62c27e; --m-ink: #dcf1e0; }
+[data-theme='dark'] .m-purple { --m-soft: #2d2545; --m-strong: #a68cf0; --m-ink: #ebe4fa; }
+[data-theme='dark'] .m-orange { --m-soft: #42291a; --m-strong: #f29a5a; --m-ink: #fde4d2; }
+[data-theme='dark'] .m-teal { --m-soft: #163b37; --m-strong: #4cc2b3; --m-ink: #d4f0ec; }
+[data-theme='dark'] .m-red { --m-soft: #43211d; --m-strong: #f07468; --m-ink: #fadad6; }
+[data-theme='dark'] .m-gray { --m-soft: #2e2b28; --m-strong: #a39b93; --m-ink: #ecebe9; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  font-size: calc(16px * var(--text-scale, 1));
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+input,
+textarea,
+select {
+  user-select: text;
+  -webkit-user-select: text;
+  font: inherit;
+}
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.shadow-soft {
+  box-shadow: var(--shadow);
+}
+.scroll-y {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@keyframes sheet-in {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.anim-sheet { animation: sheet-in 0.18s ease-out; }
+.anim-fade { animation: fade-in 0.15s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-sheet, .anim-fade { animation: none; }
+}
+.pending-stripe {
+  background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgb(0 0 0 / 0.05) 8px 16px);
+}

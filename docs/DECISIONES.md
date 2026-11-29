@@ -1,0 +1,67 @@
+# Registro de decisiones técnicas
+
+Formato: fecha · decisión · motivo · alternativas descartadas.
+
+### 2026-11-29 · Stack: React + TypeScript + Tailwind (Vite) / Node + Fastify / PostgreSQL / Railway
+Sigue la arquitectura propuesta. Fastify en lugar de Express por rendimiento y validación integrada; un solo
+servicio sirve API y frontend para no pagar dos servicios. PostgreSQL de Railway en el mismo proyecto.
+
+### 2026-11-29 · Calendario propio, sin FullCalendar
+La vista "columnas por día con tarjetas" estilo pantalla familiar no es una vista estándar de FullCalendar y
+personalizarla cuesta más que hacerla. Implementación propia: ~600 líneas, sin dependencias, liviana en tablets
+económicas. Fechas con `Intl` nativo (sin date-fns/moment) y días como texto `YYYY-MM-DD` en la zona del hogar.
+
+### 2026-11-29 · Google Calendar como fuente de verdad, con copia local
+Los eventos viven en Google. El servidor guarda una copia para responder rápido, filtrar por rango y servir
+sin conexión. Todas las escrituras van primero a Google; si Google responde OK se actualiza la copia.
+
+### 2026-11-29 · Sincronización incremental con syncToken + repeticiones vía `events.instances`
+`events.list` con `singleEvents=false` y `syncToken` trae solo cambios. Para eventos recurrentes se guarda el
+"maestro" y se piden sus repeticiones a Google en una ventana de −120/+400 días, así las excepciones y
+cancelaciones las resuelve Google (sin reimplementar RRULE). La ventana se renueva una vez por día.
+410 Gone → sincronización completa. Sondeo cada 2 minutos (configurable).
+Notificaciones push (`events.watch`) evaluadas: requieren renovar canales cada ~7 días y un endpoint público
+verificado; la ganancia (segundos vs. 2 minutos) no justifica la complejidad en la etapa 1. Queda como mejora.
+
+### 2026-11-29 · Dispositivos se enteran de cambios por sondeo liviano (`/api/status` cada 30 s)
+Devuelve un número de versión; solo si cambió se piden los eventos. Más robusto que WebSocket/SSE en tablets que
+pierden Wi-Fi, y casi sin costo.
+
+### 2026-11-29 · Permisos mínimos de Google
+`calendar.events` + `calendar.calendarlist.readonly` (no `calendar` completo). Inicio de sesión separado con
+`openid email profile`, para que los integrantes puedan entrar sin dar acceso a sus calendarios.
+
+### 2026-11-29 · App de Google en estado "En producción" (no verificada)
+Evita el vencimiento de tokens a los 7 días del estado "Prueba". Ver docs/GOOGLE.md.
+
+### 2026-11-29 · Tokens de Google cifrados (AES-256-GCM) y solo en el servidor
+La clave sale de `ENCRYPTION_KEY`. El frontend nunca ve tokens de Google.
+
+### 2026-11-29 · Sesiones propias con cookie httpOnly y dispositivo del hogar con código
+Cookie `httpOnly`, `Secure`, `SameSite=Lax`, 400 días deslizantes; el token se guarda hasheado (SHA-256).
+Roles: administrador, integrante y "dispositivo" (tablet, sin acceso a configuración). La tablet se vincula con
+un código de 6 dígitos de un solo uso (15 minutos), sin escribir contraseñas en ella. Sesiones revocables.
+CSRF: encabezado obligatorio `X-Requested-With` + SameSite.
+
+### 2026-11-29 · Sin conexión: IndexedDB + service worker + cola de cambios
+El service worker (Workbox) guarda la app; IndexedDB guarda configuración y eventos. Los cambios sin conexión se
+encolan, se muestran como "Pendiente de envío" y se mandan al volver la conexión. Las altas llevan un id generado
+por el cliente que Google usa como id del evento: si un envío se repite, no se duplica.
+
+### 2026-11-29 · Conflictos con etag
+Las ediciones mandan `If-Match` con el etag conocido. Si el evento cambió en otro lado, Google responde 412 y la
+app avisa sin pisar el cambio ajeno.
+
+### 2026-11-29 · Eventos duplicados por invitaciones
+Un mismo evento presente en dos calendarios vinculados (mismo `iCalUID` y horario) se muestra una sola vez con
+los avatares de ambos integrantes.
+
+### 2026-11-29 · Rendimiento en uso continuo
+Reloj que se actualiza una vez por minuto, sondeo liviano, caché de eventos limitada a 3000, sin animaciones
+pesadas, y recarga preventiva diaria a las 4 h si nadie usa la pantalla. Node con `--max-old-space-size=200`.
+
+### 2026-11-29 · Clima con Open-Meteo vía servidor
+Gratis y sin clave. El servidor cachea 20 minutos para que todos los dispositivos compartan una consulta.
+
+### 2026-11-29 · Modo demostración independiente
+Datos ficticios que viven solo en el navegador, con un cartel visible. No se mezcla con la integración real.
