@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef } from 'react';
+import { useMedia } from '../lib/hooks';
 import { Plus } from 'lucide-react';
 import type { Member, ViewEvent } from '../lib/types';
 import { eventsByDay } from '../lib/viewmodel';
@@ -24,9 +25,11 @@ export interface ViewProps {
 export function WeekView(p: ViewProps) {
   const days = range(startOfWeek(p.anchor), 7);
   const byDay = useMemo(() => eventsByDay(p.events, days), [p.events, days[0]]);
+  // Columnas angostas (celular acostado, pantallas chicas): tarjetas compactas sin avatar; el color ya identifica.
+  const narrow = useMedia('(max-width: 1100px)');
   if (p.phone) return <DayList {...p} days={days} byDay={byDay} showEmpty />;
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-7 gap-2">
+    <div className="grid min-h-0 flex-1 grid-cols-7 gap-2 short:gap-1.5">
       {days.map((d) => {
         const list = byDay.get(d) ?? [];
         const isToday = d === p.today;
@@ -34,13 +37,13 @@ export function WeekView(p: ViewProps) {
         return (
           <section
             key={d}
-            className={`flex min-h-0 flex-col rounded-3xl ${isToday ? 'bg-today ring-2 ring-accent/60' : 'bg-surface'} shadow-soft`}
+            className={`flex min-h-0 flex-col overflow-hidden rounded-3xl ${isToday ? 'bg-today ring-2 ring-accent/60' : 'bg-surface'} shadow-soft`}
             aria-label={fmtLongDate(d)}
           >
-            <button onClick={() => p.onPickDay(d)} className="flex items-center gap-2 px-3 pb-2 pt-3 text-left">
+            <button onClick={() => p.onPickDay(d)} className="flex shrink-0 items-center gap-2 px-3 pb-2 pt-3 text-left short:gap-1 short:px-2 short:pb-1 short:pt-1.5">
               <span className={`text-base font-bold ${isToday ? 'text-accent' : past ? 'text-ink-3' : 'text-ink-2'}`}>{fmtWeekdayShort(d)}</span>
               <span
-                className={`tabular grid h-10 min-w-10 place-items-center rounded-full px-1 text-2xl font-extrabold ${
+                className={`tabular grid h-10 min-w-10 place-items-center rounded-full px-1 text-2xl font-extrabold short:h-8 short:min-w-8 short:text-xl ${
                   isToday ? 'bg-accent text-accent-ink' : past ? 'text-ink-3' : ''
                 }`}
               >
@@ -52,7 +55,7 @@ export function WeekView(p: ViewProps) {
               onClick={() => p.onCreate(d)}
             >
               {list.map((e) => (
-                <EventCard key={e.id} e={e} members={p.members} day={d} onOpen={p.onOpen} />
+                <EventCard key={e.id} e={e} members={p.members} day={d} onOpen={p.onOpen} size={narrow ? 'sm' : 'md'} showAvatar={!narrow} />
               ))}
               <button
                 className="mt-auto flex min-h-12 items-center justify-center rounded-xl text-ink-3 opacity-0 transition hover:opacity-100 focus:opacity-100 active:opacity-100"

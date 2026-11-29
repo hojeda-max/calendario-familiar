@@ -2,6 +2,8 @@
 @import '@fontsource-variable/nunito/wght.css';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+/* Pantallas horizontales bajas (celular acostado, tablets chicas con barra del navegador). */
+@custom-variant short (@media (max-height: 560px));
 
 @theme inline {
   --font-sans: 'Nunito Variable', ui-rounded, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;

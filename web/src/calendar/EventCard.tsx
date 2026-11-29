@@ -46,7 +46,9 @@ export const EventCard = memo(function EventCard({ e, members, day, onOpen, size
     >
       <div className="min-w-0 flex-1">
         {!e.all_day && (
-          <div className={`tabular font-bold opacity-80 ${size === 'sm' ? 'text-xs' : big ? 'text-base' : 'text-sm'}`}>{timeLabel(e, day)}</div>
+          <div className={`tabular font-bold opacity-80 ${size === 'sm' ? 'text-xs' : big ? 'text-base' : 'text-sm'}`}>
+            {size === 'sm' && (day ?? e.startDay) === e.startDay ? hhmm(e.startMin) : timeLabel(e, day)}
+          </div>
         )}
         <div className={`font-extrabold leading-snug ${size === 'sm' ? 'line-clamp-2 text-sm' : big ? 'text-xl' : 'line-clamp-2 text-[0.95rem]'}`}>
           {e.summary}

@@ -129,25 +129,25 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
   };
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col gap-2 px-2 sm:px-0">
+    <div className="relative flex min-h-0 flex-1 flex-col gap-2 px-2 sm:px-0 short:gap-1.5">
       {/* Barra de herramientas */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-1 items-center justify-between gap-1 rounded-2xl bg-surface p-1 shadow-soft sm:flex-none">
-          <button className="grid h-12 w-12 place-items-center rounded-xl active:bg-surface-2" onClick={() => setAnchor((a) => step(view, a, -1))} aria-label="Anterior">
+      <div className="flex flex-wrap items-center gap-2 short:gap-1.5">
+        <div className="flex flex-1 items-center justify-between gap-1 rounded-2xl bg-surface p-1 shadow-soft sm:flex-none short:p-0.5">
+          <button className="grid h-12 w-12 place-items-center rounded-xl active:bg-surface-2 short:h-10 short:w-10" onClick={() => setAnchor((a) => step(view, a, -1))} aria-label="Anterior">
             <ChevronLeft size={28} />
           </button>
           <button
-            className={`h-12 rounded-xl px-4 text-lg font-extrabold ${anchor === today ? 'text-ink-3' : 'bg-accent-soft text-accent'}`}
+            className={`h-12 rounded-xl px-4 text-lg font-extrabold short:h-10 short:px-3 ${anchor === today ? 'text-ink-3' : 'bg-accent-soft text-accent'}`}
             onClick={() => setAnchor(today)}
           >
             Hoy
           </button>
-          <button className="grid h-12 w-12 place-items-center rounded-xl active:bg-surface-2" onClick={() => setAnchor((a) => step(view, a, 1))} aria-label="Siguiente">
+          <button className="grid h-12 w-12 place-items-center rounded-xl active:bg-surface-2 short:h-10 short:w-10" onClick={() => setAnchor((a) => step(view, a, 1))} aria-label="Siguiente">
             <ChevronRight size={28} />
           </button>
         </div>
-        <button className="relative order-first flex min-h-12 w-full min-w-0 items-center gap-2 rounded-2xl px-2 text-left sm:order-none sm:w-auto sm:flex-1" onClick={() => dateInput.current?.showPicker?.() ?? dateInput.current?.click()}>
-          <span className="truncate text-xl font-extrabold sm:text-2xl">{title(view, anchor, phone)}</span>
+        <button className="relative order-first flex min-h-12 w-full min-w-0 items-center gap-2 rounded-2xl px-2 text-left sm:order-none sm:w-auto sm:flex-1 short:min-h-10" onClick={() => dateInput.current?.showPicker?.() ?? dateInput.current?.click()}>
+          <span className="truncate text-xl font-extrabold sm:text-2xl short:!text-lg">{title(view, anchor, phone)}</span>
           <CalendarSearch size={20} className="shrink-0 text-ink-3" aria-hidden />
           <input
             ref={dateInput}
@@ -165,7 +165,7 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
               <button
                 key={v.id}
                 onClick={() => setPrefs({ view: v.id })}
-                className={`h-11 flex-1 whitespace-nowrap rounded-xl px-3 text-base font-bold transition ${view === v.id ? 'bg-accent text-accent-ink' : 'text-ink-2'}`}
+                className={`h-11 flex-1 whitespace-nowrap rounded-xl px-3 text-base font-bold transition short:h-9 ${view === v.id ? 'bg-accent text-accent-ink' : 'text-ink-2'}`}
               >
                 {v.label}
               </button>
@@ -174,14 +174,14 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
         )}
         <button
           onClick={() => setFilters(true)}
-          className="relative grid h-14 w-14 place-items-center rounded-2xl bg-surface shadow-soft active:scale-95"
+          className="relative grid h-14 w-14 place-items-center rounded-2xl bg-surface shadow-soft active:scale-95 short:h-11 short:w-11"
           aria-label="Filtrar integrantes y calendarios"
         >
           <SlidersHorizontal size={24} />
           {filterCount > 0 && <span className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-accent text-xs font-bold text-accent-ink">{filterCount}</span>}
         </button>
         <span className="hidden sm:block">
-          <Button kind="primary" className="h-14" onClick={() => setForm({ ev: null, scope: 'single', date: defaultDate })}>
+          <Button kind="primary" className="h-14 short:h-11" onClick={() => setForm({ ev: null, scope: 'single', date: defaultDate })}>
             <Plus size={24} /> Evento
           </Button>
         </span>
@@ -189,7 +189,7 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
 
       {/* Filtro rápido por integrante */}
       {!phone && boot.members.length > 0 && (
-        <div className="no-scrollbar flex gap-2 overflow-x-auto">
+        <div className="no-scrollbar flex gap-2 overflow-x-auto short:hidden">
           {boot.members.map((m) => {
             const off = hiddenMembers.has(m.id);
             return (
@@ -207,7 +207,11 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <div
+        className={`flex min-h-0 flex-1 flex-col ${view === 'month' ? 'short:min-h-[26rem]' : view === 'agenda' ? '' : 'short:min-h-[15rem]'}`}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+      >
         {view === 'week' && <WeekView {...common} />}
         {view === 'month' && <MonthView {...common} />}
         {view === 'day' && <DayView {...common} startHour={getPrefs().dayViewStart} />}

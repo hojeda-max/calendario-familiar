@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { CalendarDays, CheckSquare, Home, Image, Settings, ShoppingCart, Sparkles, UtensilsCrossed, RefreshCw, WifiOff, AlertTriangle, CloudUpload } from 'lucide-react';
 import { navigate, usePath } from '../lib/router';
 import { forceSync, useStore } from '../lib/store';
-import { useMinute } from '../lib/hooks';
+import { useMedia, useMinute } from '../lib/hooks';
 import { fmtLongDate, fmtShortDate, localDate, localTime } from '../lib/time';
 import { Sheet } from './ui';
 import { useWeather, WeatherForecast, WeatherNow } from './Weather';
@@ -72,27 +72,32 @@ function Header() {
   const tz = boot.settings.timeZone;
   const weather = useWeather();
   const [wOpen, setWOpen] = useState(false);
+  const compactWeather = useMedia('(max-width: 640px), (max-height: 560px)');
   return (
-    <header className="safe-top flex items-center gap-4 px-4 pb-1 pt-2 sm:px-6 sm:pt-3">
+    <header className="safe-top flex items-center gap-4 px-4 pb-1 pt-2 sm:px-6 sm:pt-3 short:gap-3 short:pb-0.5 short:pt-1">
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-bold uppercase tracking-wider text-accent sm:text-base">
+        <div className="truncate text-sm font-bold uppercase tracking-wider text-accent sm:text-base short:hidden">
           {boot.settings.householdName}
           {demo && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-xs normal-case tracking-normal">Modo demostración</span>}
         </div>
-        <div className="hidden truncate text-2xl font-extrabold sm:block">{fmtLongDate(localDate(now, tz))}</div>
-        <div className="truncate text-lg font-extrabold sm:hidden">{fmtShortDate(localDate(now, tz))}</div>
+        <div className="hidden items-center gap-2 short:flex">
+          <span className="truncate text-lg font-extrabold">{fmtShortDate(localDate(now, tz))}</span>
+          {demo && <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-bold text-accent">Demo</span>}
+        </div>
+        <div className="hidden truncate text-2xl font-extrabold sm:block short:!hidden">{fmtLongDate(localDate(now, tz))}</div>
+        <div className="truncate text-lg font-extrabold sm:hidden short:!hidden">{fmtShortDate(localDate(now, tz))}</div>
       </div>
-      <div className="tabular text-2xl font-extrabold tracking-tight sm:text-5xl" aria-label="Hora actual">
+      <div className="tabular text-2xl font-extrabold tracking-tight sm:text-5xl short:!text-3xl" aria-label="Hora actual">
         {localTime(now, tz)}
       </div>
       <div className="flex items-center justify-end gap-0 sm:flex-1 sm:gap-3">
         {weather?.current && (
           <button onClick={() => setWOpen(true)} className="rounded-2xl px-2 py-1 active:bg-surface-2" aria-label="Ver pronóstico">
-            <WeatherNow w={weather} compact={window.innerWidth < 640} />
+            <WeatherNow w={weather} compact={compactWeather} />
           </button>
         )}
         <SyncIndicator />
-        <button onClick={() => navigate('/configuracion')} className="grid h-12 w-12 place-items-center rounded-full text-ink-2 active:bg-surface-2" aria-label="Configuración">
+        <button onClick={() => navigate('/configuracion')} className="grid h-12 w-12 place-items-center rounded-full text-ink-2 active:bg-surface-2 short:h-10 short:w-10" aria-label="Configuración">
           <Settings size={26} />
         </button>
       </div>
@@ -107,17 +112,19 @@ function NavRail() {
   const path = usePath();
   const items = useNav();
   return (
-    <nav className="hidden w-24 shrink-0 flex-col items-center gap-1 py-2 sm:flex" aria-label="Módulos">
+    <nav className="no-scrollbar hidden w-24 shrink-0 flex-col items-center gap-1 overflow-y-auto py-2 sm:flex short:w-16 short:gap-0.5 short:py-1" aria-label="Módulos">
       {items.map(({ path: p, label, Icon }) => {
         const active = p === '/' ? path === '/' : path.startsWith(p);
         return (
           <button
             key={p}
             onClick={() => navigate(p)}
-            className={`flex w-20 flex-col items-center gap-1 rounded-2xl py-2.5 text-sm font-bold transition ${active ? 'bg-surface text-accent shadow-soft' : 'text-ink-2 active:bg-surface'}`}
+            aria-label={label}
+            title={label}
+            className={`flex w-20 shrink-0 flex-col items-center gap-1 rounded-2xl py-2.5 text-sm font-bold transition short:w-12 short:py-2 ${active ? 'bg-surface text-accent shadow-soft' : 'text-ink-2 active:bg-surface'}`}
           >
-            <Icon size={28} strokeWidth={active ? 2.4 : 1.9} aria-hidden />
-            {label}
+            <Icon size={28} strokeWidth={active ? 2.4 : 1.9} aria-hidden className="short:h-6 short:w-6" />
+            <span className="short:hidden">{label}</span>
           </button>
         );
       })}
@@ -149,7 +156,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <Header />
       <div className="flex min-h-0 flex-1">
         <NavRail />
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col pb-0 pr-0 sm:pb-3 sm:pr-3">{children}</main>
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col pb-0 pr-0 sm:pb-3 sm:pr-3 short:overflow-y-auto short:pb-2">{children}</main>
       </div>
       <BottomNav />
     </div>
