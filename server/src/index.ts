@@ -14,7 +14,8 @@ import { startScheduler } from './sync.js';
 import { installErrorHandler } from './errors.js';
 
 const app = Fastify({
-  logger: { level: config.isProd ? 'info' : 'warn' },
+  logger: { level: 'warn' },
+  disableRequestLogging: true,
   trustProxy: true,
   bodyLimit: 512 * 1024,
 });
