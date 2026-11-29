@@ -645,7 +645,7 @@ function ThisDevice() {
         <Button onClick={fs}>Pantalla completa</Button>
         {update && <Button kind="primary" onClick={applyUpdate}>Actualizar a la nueva versión</Button>}
         {demo ? (
-          <Button kind="danger" onClick={exitDemo}>Salir del modo demostración</Button>
+          import.meta.env.VITE_PREVIEW === '1' ? null : <Button kind="danger" onClick={exitDemo}>Salir del modo demostración</Button>
         ) : (
           <Button kind="danger" onClick={logout}><LogOut size={20} /> Cerrar sesión</Button>
         )}

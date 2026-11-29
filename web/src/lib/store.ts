@@ -371,7 +371,11 @@ export async function logout() {
 }
 
 export function startDemo() {
-  localStorage.setItem('cf-demo', '1');
+  try {
+    localStorage.setItem('cf-demo', '1');
+  } catch {
+    /* vista previa sin almacenamiento */
+  }
   const boot = demoBootstrap();
   set({ demo: true, boot, status: 'ready', events: demoEvents(boot), online: true, lastSyncedAt: new Date().toISOString() });
 }

@@ -37,7 +37,11 @@ const ls = new Set<() => void>();
 
 export function setPrefs(patch: Partial<Prefs>) {
   prefs = { ...prefs, ...patch };
-  localStorage.setItem(KEY, JSON.stringify(prefs));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(prefs));
+  } catch {
+    /* sin almacenamiento: la preferencia dura hasta recargar */
+  }
   ls.forEach((l) => l());
 }
 export const getPrefs = () => prefs;

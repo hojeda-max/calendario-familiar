@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
-import { init } from './lib/store';
+import { init, startDemo } from './lib/store';
 import { setupPWA } from './lib/pwa';
 
 createRoot(document.getElementById('root')!).render(
@@ -10,8 +10,13 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
-init();
-setupPWA();
+if (import.meta.env.VITE_PREVIEW === '1') {
+  // Vista previa del diseño: solo modo demostración, sin servidor ni service worker.
+  startDemo();
+} else {
+  init();
+  setupPWA();
+}
 
 // Recarga preventiva diaria de madrugada (4 a 5 h) para la tablet que queda siempre encendida:
 // libera memoria acumulada después de días abierta. Solo si nadie está usando un formulario.
