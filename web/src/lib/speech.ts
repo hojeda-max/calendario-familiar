@@ -57,8 +57,46 @@ const RecCtor = (): (new () => Rec) | null => {
 };
 export const canDictate = () => typeof window !== 'undefined' && RecCtor() !== null;
 
-/** Dictado en español. Llama a `onText` con el texto parcial y final; devuelve una función para detenerlo. */
-export function dictate(onText: (text: string, final: boolean) => void, onEnd: (error?: string) => void) {
+/**
+ * Dictado en español. Llama a `onText` con el texto parcial y final; devuelve una función para detenerlo.
+ * Con `keepGoing` (listas), sigue escuchando entre pausas hasta que se toque ■ (máximo 3 minutos):
+ * el reconocimiento del navegador corta solo tras un silencio, así que se vuelve a arrancar y se suma el texto.
+ */
+export function dictate(onText: (text: string, final: boolean) => void, onEnd: (error?: string) => void, opts: { keepGoing?: boolean } = {}) {
+  if (!opts.keepGoing) return dictateOnce(onText, onEnd);
+  let said = '';
+  let current = '';
+  let stopped = false;
+  let empty = 0; // rondas seguidas sin texto (algunos navegadores cortan enseguida: no se reintenta para siempre)
+  let stopFn: () => void = () => {};
+  const until = Date.now() + 180_000;
+  const join = (a: string, b: string) => (a && b ? `${a}, ${b}` : a || b);
+  const round = () => {
+    current = '';
+    stopFn = dictateOnce(
+      (t) => {
+        current = t;
+        onText(join(said, t), false);
+      },
+      (err) => {
+        empty = current.trim() ? 0 : empty + 1;
+        said = join(said, current);
+        current = '';
+        if (!stopped && !err && empty < 3 && Date.now() < until) return round();
+        onText(said, true);
+        // "No se escuchó nada" después de haber dictado algo es solo la pausa final.
+        onEnd(stopped || (err === 'No se escuchó nada' && said) ? undefined : err);
+      },
+    );
+  };
+  round();
+  return () => {
+    stopped = true;
+    stopFn();
+  };
+}
+
+function dictateOnce(onText: (text: string, final: boolean) => void, onEnd: (error?: string) => void) {
   const C = RecCtor();
   if (!C) {
     onEnd('Este navegador no permite dictar');

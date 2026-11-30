@@ -94,6 +94,62 @@ export async function aiParseEvents(input: {
   }
 }
 
+// ---------- Listas dictadas (compras y tareas) ----------
+export const SHOPPING_CATEGORIES = ['verduleria', 'carniceria', 'lacteos', 'panaderia', 'almacen', 'bebidas', 'congelados', 'limpieza', 'higiene', 'bebe', 'mascotas', 'otros'] as const;
+const ShoppingListSchema = z.object({
+  listName: z.string().nullable().describe('Nombre de una lista NUEVA si se pidió crearla ("lista para el asado" → "Asado"); si se nombró una lista existente, su nombre exacto; si no, null'),
+  items: z.array(
+    z.object({
+      name: z.string().describe('Producto, corto y con mayúscula inicial ("Pan lactal", "Tomates")'),
+      qty: z.string().describe('Cantidad abreviada ("2 kg", "½ docena", "3 latas", "4"); cadena vacía si no se dijo'),
+      category: z.enum(SHOPPING_CATEGORIES),
+    }),
+  ),
+  note: z.string().nullable().describe('Aclaración breve en español rioplatense si algo fue ambiguo; null si no hace falta'),
+});
+const TaskListSchema = z.object({
+  tasks: z.array(
+    z.object({
+      title: z.string().describe('Tarea breve con verbo en infinitivo y mayúscula inicial ("Pagar la luz"), sin la fecha ni el integrante'),
+      memberName: z.string().nullable().describe('Integrante de la lista a quien se asigna, o null'),
+      dueDate: z.string().nullable().describe('Fecha límite YYYY-MM-DD si se dijo, si no null'),
+    }),
+  ),
+  note: z.string().nullable(),
+});
+export type AiShoppingList = z.infer<typeof ShoppingListSchema>;
+export type AiTaskList = z.infer<typeof TaskListSchema>;
+
+const LIST_SYSTEM = `Sos el asistente de una familia en Argentina. Te paso lo que alguien dictó o grabó en una nota de voz (puede tener muletillas, correcciones como "no, mejor tres" o comentarios sueltos) y devolvés una lista limpia para revisar antes de guardar.
+Reglas:
+- Un elemento por cosa. Respetá las correcciones ("dos, no, tres leches" → 3). Ignorá lo que no sea parte de la lista.
+- No inventes elementos ni cantidades.
+- Categorías del súper: verduleria (frutas y verduras), carniceria (carnes, pollo, pescado, fiambre no), lacteos (leche, quesos, huevos, fiambres), panaderia, almacen (secos, enlatados, condimentos, galletitas), bebidas, congelados, limpieza, higiene (y farmacia), bebe (y niños, útiles), mascotas, otros.`;
+
+export async function aiParseList(input: { kind: 'shopping' | 'tasks'; text: string; today: string; weekday: string; members: { name: string }[]; lists: string[] }) {
+  await countCall(input.today);
+  const context =
+    input.kind === 'shopping'
+      ? `Es una lista de compras. Listas que ya existen: ${input.lists.join(', ') || '(ninguna)'}.`
+      : `Es una lista de tareas del hogar. Hoy es ${input.weekday} ${input.today}. Integrantes: ${input.members.map((m) => m.name).join(', ') || '(sin integrantes)'}.`;
+  try {
+    const res = await getClient().messages.parse({
+      model: AI_MODEL,
+      max_tokens: 3000,
+      system: LIST_SYSTEM,
+      output_config: { effort: 'low', format: zodOutputFormat(input.kind === 'shopping' ? ShoppingListSchema : TaskListSchema) },
+      messages: [{ role: 'user', content: `${context}
+
+Texto:\n"""\n${input.text.trim()}\n"""` }],
+    });
+    if (res.stop_reason === 'refusal') throw new AiError(422, 'La IA no pudo procesar ese contenido.');
+    if (!res.parsed_output) throw new AiError(502, 'La IA respondió algo que no se pudo interpretar. Probá de nuevo.');
+    return res.parsed_output as AiShoppingList | AiTaskList;
+  } catch (e) {
+    throw toAiError(e);
+  }
+}
+
 const MealIdeasSchema = z.object({
   ideas: z.array(
     z.object({
