@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Check, Eraser, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
+import { Check, Eraser, Mic, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
 import { toast } from '../lib/store';
 import { orgChange, uid, useOrg } from '../lib/org';
 import { setPrefs, usePrefs } from '../lib/prefs';
@@ -8,6 +8,7 @@ import type { CatalogItem, ShoppingData, ShoppingItem, ShoppingList } from '../l
 import { CATEGORIES, catalogKey, catInfo, guessCategory } from '../lib/shopping';
 import { Button, Field, inputCls, Sheet } from '../components/ui';
 import { EmojiGrid, EmptyState, ModuleScreen, ScreenTitle, useFastPoll } from '../components/common';
+import { ShoppingVoiceSheet } from './ShoppingVoice';
 
 const KEY = 'shopping';
 const PATH = '/api/shopping';
@@ -47,6 +48,7 @@ export function ShoppingScreen() {
   const [editItem, setEditItem] = useState<ShoppingItem | null>(null);
   const [editList, setEditList] = useState<Partial<ShoppingList> | null>(null);
   const [habitualsOpen, setHabitualsOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const lists = data?.lists ?? [];
   const list = lists.find((l) => l.id === prefs.shoppingList) ?? lists[0];
   const items = (data?.items ?? []).filter((i) => i.list_id === list?.id);
@@ -96,6 +98,9 @@ export function ShoppingScreen() {
               <Plus size={24} />
             </button>
           </div>
+          <Button kind="primary" className="h-12 short:h-10" onClick={() => setVoiceOpen(true)} disabled={!list}>
+            <Mic size={20} /> Dictar lista
+          </Button>
           {!wide && (
             <Button className="h-12 short:h-10" onClick={() => setHabitualsOpen(true)}>
               <Star size={20} /> Habituales
@@ -109,7 +114,7 @@ export function ShoppingScreen() {
           <div className="min-w-0 flex-1 space-y-4">
             <AddBar catalog={data.catalog} pending={pending} onAdd={(name, qty, cat) => addShoppingItem(list.id, name, qty, cat)} />
             {pending.length === 0 && checked.length === 0 && (
-              <EmptyState icon="🧺" title="La lista está vacía" text="Escribí un producto arriba o tocá uno de tus habituales." />
+              <EmptyState icon="🧺" title="La lista está vacía" text="Escribí un producto arriba, tocá uno de tus habituales o dictá la lista con «Dictar lista»." />
             )}
             {groups.map(({ cat, items }) => (
               <section key={cat.id}>
@@ -156,6 +161,7 @@ export function ShoppingScreen() {
           {habituals}
         </Sheet>
       )}
+      {voiceOpen && data && list && <ShoppingVoiceSheet data={data} currentList={list} onClose={() => setVoiceOpen(false)} />}
       {editItem && <ItemSheet it={editItem} lists={lists} onClose={() => setEditItem(null)} />}
       {editList && <ListSheet list={editList} canDelete={lists.length > 1} onClose={() => setEditList(null)} />}
     </ModuleScreen>

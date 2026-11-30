@@ -66,6 +66,7 @@ export async function transcribeRoutes(app: FastifyInstance) {
     if (!Buffer.isBuffer(buf) || buf.length < 100) throw new HttpError(400, 'El audio está vacío');
     const name = fileName(buf, String(req.headers['content-type'] ?? ''));
     if (!name) throw new HttpError(400, 'Ese formato de audio no se puede leer');
+    const para = String((req.query as { para?: string })?.para ?? '');
     const s = await getSettings();
     await countCall(localDate(new Date(), s.timeZone));
     const members = await q<{ name: string }>('SELECT name FROM members ORDER BY sort, id');
@@ -76,7 +77,8 @@ export async function transcribeRoutes(app: FastifyInstance) {
     form.append('language', 'es');
     form.append('response_format', 'json');
     // Ayuda a escribir bien los nombres de la familia.
-    form.append('prompt', `Mensaje de voz de una familia en Argentina para agendar algo. Nombres: ${members.rows.map((m) => m.name).join(', ')}.`);
+    const what = para === 'compras' ? 'con una lista de compras del súper' : para === 'tareas' ? 'con tareas del hogar' : 'para agendar algo';
+    form.append('prompt', `Mensaje de voz de una familia en Argentina ${what}. Nombres: ${members.rows.map((m) => m.name).join(', ')}.`);
     let r: Response;
     try {
       r = await fetch(`${base()}/audio/transcriptions`, { method: 'POST', headers: { authorization: `Bearer ${key()}` }, body: form, signal: AbortSignal.timeout(90_000) });

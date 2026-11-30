@@ -167,3 +167,11 @@ pero ~80 MB de descarga y lento en la tablet) y a Google Speech-to-Text (requier
 Cloud). El audio va directo del navegador al servidor y a OpenAI; no se guarda. Tope de 100 audios por día. El
 destino "Compartir" (Web Share Target) lo atiende el service worker, que guarda el archivo un momento en el
 dispositivo y abre el Asistente; si el service worker aún no está activo, el servidor responde con el Asistente vacío.
+
+### 2026-11-30 · Listas dictadas: intérprete local primero, IA para notas de voz
+Una lista dictada ("leche, dos kilos de papa y pan") se parte y se interpreta en el dispositivo (gratis, sin
+conexión): separadores, cantidades habladas, muletillas y el catálogo de habituales para nombre y categoría. Las
+notas de voz suelen traer muletillas y correcciones, así que, si la IA está activada, el texto transcripto lo ordena
+Claude Haiku (misma clave y mismo tope diario de 200 consultas; sin costo nuevo). Siempre hay un borrador para
+confirmar. El dictado de listas sigue escuchando entre pausas (se vuelve a arrancar el reconocimiento del navegador
+hasta tocar ■, máximo 3 minutos, y se corta si el navegador termina 3 veces seguidas sin texto).

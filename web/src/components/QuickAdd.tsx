@@ -3,17 +3,17 @@
 // La frase se interpreta en el dispositivo (gratis, sin conexión); la IA es opcional para capturas,
 // invitaciones y textos largos. Los audios de voz (por ejemplo, de WhatsApp) se pasan a texto en el servidor.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, AudioLines, CalendarPlus, Camera, Check, Mic, MicOff, Pencil, Sparkles, Square, X } from 'lucide-react';
+import { AlertTriangle, CalendarPlus, Camera, Check, Pencil, Sparkles, X } from 'lucide-react';
 import { createEvent, toast, useStore } from '../lib/store';
 import { useMinute } from '../lib/hooks';
 import { useViewEvents } from '../lib/viewmodel';
 import { fold, parseEvent, type EventDraft } from '../lib/nlp';
-import { aiParse, calendarFor, conflictsFor, draftToInput, transcribeAudio, writableCal } from '../lib/assistant';
-import { canDictate, canRecord, dictate, startRecording } from '../lib/speech';
+import { aiParse, calendarFor, conflictsFor, draftToInput, writableCal } from '../lib/assistant';
 import { colorClass } from '../lib/colors';
 import { addDays, fmtLongDate, hhmm, localDate, minutesOfDay } from '../lib/time';
 import type { Bootstrap, EventInput } from '../lib/types';
 import { Avatar, Button, Sheet } from './ui';
+import { AudioButton, isAudio, MicButton, useVoice } from './voice';
 
 const EXAMPLES = [
   'Mañana Magnolia tiene pediatra a las 16:30',
@@ -37,8 +37,6 @@ export function QuickAdd({ open, onClose, onAdjust, initialText = '', initialFil
   return <QuickAddInner onClose={onClose} onAdjust={onAdjust} initialText={initialText} initialFile={initialFile} />;
 }
 
-const isAudio = (f: File) => f.type.startsWith('audio/') || /\.(opus|ogg|oga|m4a|mp3|wav|aac|webm|amr)$/i.test(f.name);
-
 function QuickAddInner({ onClose, onAdjust, initialText, initialFile }: { onClose: () => void; onAdjust: (d: Partial<EventInput>) => void; initialText: string; initialFile?: File }) {
   const boot = useStore((s) => s.boot)!;
   const online = useStore((s) => s.online);
@@ -47,39 +45,12 @@ function QuickAddInner({ onClose, onAdjust, initialText, initialFile }: { onClos
   const tz = boot.settings.timeZone;
   const today = localDate(now, tz);
   const [text, setText] = useState(initialText);
-  const [listening, setListening] = useState(false);
   const [ai, setAi] = useState<{ drafts: EventDraft[]; note: string | null; preview?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<Set<number>>(new Set());
-  const stopRef = useRef<(() => void) | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const audioRef = useRef<HTMLInputElement>(null);
-  const recRef = useRef<{ stop: () => Promise<Blob>; cancel: () => void } | null>(null);
-  const [recording, setRecording] = useState(false);
-  const alive = useRef(true); // la hoja sigue abierta (el permiso del micrófono puede llegar después de cerrarla)
-  const starting = useRef(false);
-  const [hearing, setHearing] = useState(false); // pasando un audio a texto
   const aiOn = Boolean(boot.ai) && !demo;
-  const audioOn = Boolean(boot.transcribe) && !demo;
-  // Sin dictado del navegador (p. ej., Fully Kiosk), el micrófono graba y el servidor lo pasa a texto.
-  const micMode: 'dictate' | 'record' | null = canDictate() ? 'dictate' : audioOn && canRecord() ? 'record' : null;
   const canWrite = boot.calendars.some(writableCal);
-
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-      stopRef.current?.();
-      recRef.current?.cancel();
-      recRef.current = null;
-    };
-  }, []);
-  // Lo compartido desde otra app se procesa al abrir.
-  useEffect(() => {
-    if (!initialFile) return;
-    if (isAudio(initialFile)) hearAudio(initialFile);
-    else if (initialFile.type.startsWith('image/') && aiOn) runAi(initialFile);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const local = useMemo(
     () => (text.trim().length >= 3 ? parseEvent(text, { today, nowMin: minutesOfDay(now, tz), members: boot.members }) : null),
@@ -88,24 +59,23 @@ function QuickAddInner({ onClose, onAdjust, initialText, initialFile }: { onClos
   const drafts = ai ? ai.drafts : local ? [local] : [];
   // Frases largas (correos, mensajes pegados) se entienden mejor con IA.
   const long = text.length > 140 || text.split('\n').length > 2;
+  /** Audio → texto (servidor) → borrador: con IA si está activada, si no con el intérprete local. */
+  const voice = useVoice({
+    onStart: () => setAi(null),
+    onText: setText,
+    onHeard: async (said) => {
+      setText(said);
+      if (aiOn) await runAi(undefined, said);
+    },
+  });
+  const { listening, recording, hearing, hearAudio } = voice;
+  // Lo compartido desde otra app se procesa al abrir.
+  useEffect(() => {
+    if (!initialFile) return;
+    if (isAudio(initialFile)) hearAudio(initialFile);
+    else if (initialFile.type.startsWith('image/') && aiOn) runAi(initialFile);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const mic = () => {
-    if (micMode === 'record') return recordMic();
-    if (listening) {
-      stopRef.current?.();
-      return;
-    }
-    setAi(null);
-    setListening(true);
-    stopRef.current = dictate(
-      (t) => setText(t),
-      (err) => {
-        setListening(false);
-        stopRef.current = null;
-        if (err) toast(err, 'error');
-      },
-    );
-  };
 
   const runAi = async (file?: File, withText = text) => {
     if (!online) return toast('La IA necesita conexión a Internet', 'error');
@@ -119,50 +89,6 @@ function QuickAddInner({ onClose, onAdjust, initialText, initialFile }: { onClos
       toast((e as Error).message, 'error');
     } finally {
       setBusy(false);
-    }
-  };
-
-  /** Audio → texto (servidor) → borrador: con IA si está activada, si no con el intérprete local. */
-  const hearAudio = async (audio: Blob) => {
-    if (!online) return toast('Los audios necesitan conexión a Internet', 'error');
-    setAi(null);
-    setHearing(true);
-    try {
-      const said = await transcribeAudio(audio);
-      setText(said);
-      if (aiOn) await runAi(undefined, said);
-    } catch (e) {
-      toast((e as Error).message, 'error');
-    } finally {
-      setHearing(false);
-    }
-  };
-
-  const recordMic = async () => {
-    if (recRef.current) {
-      const r = recRef.current;
-      recRef.current = null;
-      setRecording(false);
-      hearAudio(await r.stop());
-      return;
-    }
-    if (starting.current) return;
-    starting.current = true;
-    try {
-      const r = await startRecording((audio) => {
-        recRef.current = null;
-        if (!alive.current) return;
-        setRecording(false);
-        hearAudio(audio);
-      });
-      // Si se cerró mientras se pedía el permiso, se suelta el micrófono sin mandar nada.
-      if (!alive.current) return r.cancel();
-      recRef.current = r;
-      setRecording(true);
-    } catch (e) {
-      if (alive.current) toast((e as Error).message, 'error');
-    } finally {
-      starting.current = false;
     }
   };
 
@@ -211,39 +137,11 @@ function QuickAddInner({ onClose, onAdjust, initialText, initialFile }: { onClos
                 }
               }}
             />
-            {micMode && (
-              <button
-                onClick={mic}
-                disabled={hearing}
-                className={`absolute right-2 top-2 grid h-12 w-12 place-items-center rounded-full ${listening || recording ? 'animate-pulse bg-danger text-white' : 'bg-accent-soft text-accent'}`}
-                aria-label={recording ? 'Terminar de grabar' : listening ? 'Dejar de escuchar' : 'Dictar'}
-                title={recording ? 'Terminar de grabar' : listening ? 'Dejar de escuchar' : 'Dictar'}
-              >
-                {recording ? <Square size={22} fill="currentColor" /> : listening ? <MicOff size={24} /> : <Mic size={24} />}
-              </button>
-            )}
+            <MicButton v={voice} className="absolute right-2 top-2" />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {audioOn && (
-              <>
-                <Button onClick={() => audioRef.current?.click()} disabled={busy || hearing || recording}>
-                  <AudioLines size={20} /> Desde un audio
-                </Button>
-                <input
-                  ref={audioRef}
-                  type="file"
-                  accept="audio/*,.opus,.ogg,.oga,.m4a,.mp3,.wav,.aac,.webm"
-                  className="hidden"
-                  aria-label="Elegir un audio"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = '';
-                    if (f) hearAudio(f);
-                  }}
-                />
-              </>
-            )}
+            <AudioButton v={voice} disabled={busy} />
             {aiOn && (
               <>
                 <Button onClick={() => fileRef.current?.click()} disabled={busy}>

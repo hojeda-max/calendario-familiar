@@ -101,11 +101,11 @@ export async function aiParse(input: { text?: string; file?: File }, boot: Boots
 
 // ---------- Audios de voz ----------
 /** Manda el audio tal cual al servidor, que lo pasa a texto (OpenAI). No se guarda. */
-export async function transcribeAudio(audio: Blob): Promise<string> {
+export async function transcribeAudio(audio: Blob, para?: 'compras' | 'tareas'): Promise<string> {
   if (audio.size > 20 * 1024 * 1024) throw new Error('El audio es muy largo (máximo 20 MB, unos 20 minutos)');
   let r: Response;
   try {
-    r = await fetch('/api/assistant/transcribe', {
+    r = await fetch(`/api/assistant/transcribe${para ? `?para=${para}` : ''}`, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'x-requested-with': 'calendario', 'content-type': audio.type || 'application/octet-stream' },
@@ -119,6 +119,22 @@ export async function transcribeAudio(audio: Blob): Promise<string> {
   if (!r.ok) throw new ApiError(r.status, j.error ?? `Error ${r.status}`);
   if (!j.text) throw new Error('No se entendió nada en el audio');
   return j.text as string;
+}
+
+// ---------- Listas dictadas con IA ----------
+export interface AiShoppingList {
+  listName: string | null;
+  items: { name: string; qty: string; category: string }[];
+  note: string | null;
+}
+export interface AiTaskList {
+  tasks: { title: string; memberName: string | null; dueDate: string | null }[];
+  note: string | null;
+}
+export function aiParseList(kind: 'shopping', text: string): Promise<AiShoppingList>;
+export function aiParseList(kind: 'tasks', text: string): Promise<AiTaskList>;
+export function aiParseList(kind: 'shopping' | 'tasks', text: string) {
+  return api<AiShoppingList | AiTaskList>('/api/assistant/parse-list', { method: 'POST', body: { kind, text }, timeoutMs: 60_000 });
 }
 
 /** Lo que se compartió desde otra app (lo guarda share-target.js en el service worker). Se lee una sola vez. */
