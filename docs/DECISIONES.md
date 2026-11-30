@@ -65,3 +65,41 @@ Gratis y sin clave. El servidor cachea 20 minutos para que todos los dispositivo
 
 ### 2026-11-29 · Modo demostración independiente
 Datos ficticios que viven solo en el navegador, con un cartel visible. No se mezcla con la integración real.
+
+### 2026-11-30 · Etapa 2 en nuestra base de datos (no en Google)
+Tareas, compras, menú y fechas viven en PostgreSQL (migración 3, solo tablas nuevas: no toca eventos ni cuentas).
+Google Tasks/Keep no tienen la estructura necesaria (categorías, habituales, columnas por integrante) y sumarían
+permisos. Se incluyen en el respaldo descargable.
+
+### 2026-11-30 · Ids generados en el dispositivo y escrituras idempotentes
+Cada tarea, producto, lista, comida o fecha nueva lleva un UUID creado en el dispositivo y se guarda con `PUT`
+(alta o edición). Así se puede crear sin conexión y reintentar sin duplicar. "Completar" manda la fecha que veía el
+dispositivo, para que un reintento no avance dos veces una tarea repetitiva.
+
+### 2026-11-30 · Un contador de versión aparte para la organización familiar
+`org_version` (en `meta`) cambia con cada cambio de tareas/compras/menú/fechas y viaja en `/api/status`. Separado
+del contador de eventos para que tildar un producto no haga que todas las pantallas vuelvan a pedir el calendario.
+Con una pantalla de módulo abierta el sondeo pasa de 30 s a 8 s (compras entre dos celulares). WebSocket/SSE
+descartados por la misma razón que en la etapa 1 (tablets que pierden Wi-Fi; costo y complejidad).
+
+### 2026-11-30 · Cola de cambios sin conexión compartida
+La cola de la etapa 1 (eventos) admite ahora operaciones genéricas de la API. Los cambios se aplican en pantalla al
+instante y se envían en orden; si hay algo pendiente, lo nuevo se encola detrás. Si el servidor rechaza un cambio,
+se vuelve a leer del servidor y se avisa.
+
+### 2026-11-30 · Tareas repetitivas: una sola tarea que avanza
+Al completar una tarea repetitiva se registra en el historial y su fecha pasa a la próxima ocurrencia posterior a
+hoy (si estaba atrasada no se acumulan repeticiones). Reabrir deshace la última vez. Más simple que generar
+instancias y suficiente para tareas del hogar.
+
+### 2026-11-30 · Categorías de compras sin IA
+Diccionario de palabras en español rioplatense + lo que la familia eligió antes para cada producto (tabla de
+habituales). Cero costo y funciona sin conexión.
+
+### 2026-11-30 · Configuración compatible hacia atrás
+Los campos nuevos (`widgets`, `modules.special`) tienen valor por defecto, y al guardar se combinan con lo guardado:
+una tablet con la versión anterior de la app puede guardar sin borrar lo nuevo.
+
+### 2026-11-30 · Feriados desde Google
+Se toman del calendario de feriados de Google (id `…#holiday@group.v.calendar.google.com`) si está habilitado; no
+se mantiene una lista propia.

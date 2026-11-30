@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { CalendarDays, CheckSquare, Home, Image, Settings, ShoppingCart, Sparkles, UtensilsCrossed, RefreshCw, WifiOff, AlertTriangle, CloudUpload } from 'lucide-react';
+import { CalendarDays, CheckSquare, Home, Image, Settings, ShoppingCart, Sparkles, UtensilsCrossed, RefreshCw, WifiOff, AlertTriangle, CloudUpload, PartyPopper, Ellipsis } from 'lucide-react';
 import { navigate, usePath } from '../lib/router';
 import { forceSync, useStore } from '../lib/store';
 import { useMedia, useMinute } from '../lib/hooks';
@@ -14,6 +14,7 @@ export const NAV = [
   { path: '/tareas', label: 'Tareas', Icon: CheckSquare, module: 'tasks' },
   { path: '/compras', label: 'Compras', Icon: ShoppingCart, module: 'shopping' },
   { path: '/menu', label: 'Menú', Icon: UtensilsCrossed, module: 'meals' },
+  { path: '/fechas', label: 'Fechas', Icon: PartyPopper, module: 'special' },
   { path: '/rutinas', label: 'Rutinas', Icon: Sparkles, module: 'routines' },
   { path: '/fotos', label: 'Fotos', Icon: Image, module: 'photos' },
 ] as const;
@@ -141,18 +142,47 @@ function NavRail() {
 
 function BottomNav() {
   const path = usePath();
-  const items = useNav().slice(0, 5);
+  const all = useNav();
+  const [more, setMore] = useState(false);
+  // En el celular entran cinco botones: si hay más módulos, el quinto es "Más".
+  const items = all.length > 5 ? all.slice(0, 4) : all;
+  const rest = all.length > 5 ? all.slice(4) : [];
+  const restActive = rest.some((n) => path.startsWith(n.path));
+  const btn = 'flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-bold';
   return (
     <nav className="safe-bottom flex shrink-0 border-t border-line bg-surface sm:hidden" aria-label="Módulos">
       {items.map(({ path: p, label, Icon }) => {
         const active = p === '/' ? path === '/' : path.startsWith(p);
         return (
-          <button key={p} onClick={() => navigate(p)} className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-bold ${active ? 'text-accent' : 'text-ink-3'}`}>
+          <button key={p} onClick={() => navigate(p)} className={`${btn} ${active ? 'text-accent' : 'text-ink-3'}`}>
             <Icon size={24} strokeWidth={active ? 2.4 : 1.9} aria-hidden />
             {label}
           </button>
         );
       })}
+      {rest.length > 0 && (
+        <button onClick={() => setMore(true)} className={`${btn} ${restActive ? 'text-accent' : 'text-ink-3'}`}>
+          <Ellipsis size={24} aria-hidden />
+          Más
+        </button>
+      )}
+      <Sheet open={more} onClose={() => setMore(false)} title="Más">
+        <div className="grid grid-cols-3 gap-2 pb-2">
+          {rest.map(({ path: p, label, Icon }) => (
+            <button
+              key={p}
+              onClick={() => {
+                setMore(false);
+                navigate(p);
+              }}
+              className={`flex flex-col items-center gap-1 rounded-2xl bg-surface-2 py-4 text-base font-bold ${path.startsWith(p) ? 'text-accent' : 'text-ink-2'}`}
+            >
+              <Icon size={30} aria-hidden />
+              {label}
+            </button>
+          ))}
+        </div>
+      </Sheet>
     </nav>
   );
 }

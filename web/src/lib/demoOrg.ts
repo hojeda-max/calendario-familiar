@@ -1,0 +1,78 @@
+// Datos de ejemplo de la etapa 2 para el modo demostración (viven solo en este navegador).
+import type { MealsData, ShoppingData, SpecialData, TasksData } from './types';
+import { addDays, localDate } from './time';
+
+const TZ = 'America/Argentina/Buenos_Aires';
+
+export function demoOrg(key: string): unknown {
+  const today = localDate(new Date(), TZ);
+  const y = Number(today.slice(0, 4));
+  if (key === 'tasks') {
+    const data: TasksData = {
+      tasks: [
+        { id: 't1', title: 'Sacar la basura', description: '', icon: '🗑️', member_id: 1, due_date: today, priority: 1, repeat: 'daily', status: 'open', completed_at: null },
+        { id: 't2', title: 'Regar las plantas', description: '', icon: '🪴', member_id: 2, due_date: addDays(today, 2), priority: 1, repeat: 'weekly', status: 'open', completed_at: null },
+        { id: 't3', title: 'Ordenar los juguetes', description: '', icon: '🧸', member_id: 3, due_date: today, priority: 1, repeat: 'daily', status: 'open', completed_at: null },
+        { id: 't4', title: 'Pagar la luz', description: 'Vence el viernes', icon: '💡', member_id: 1, due_date: addDays(today, -1), priority: 2, repeat: 'monthly', status: 'open', completed_at: null },
+        { id: 't5', title: 'Lavar la ropa', description: '', icon: '🧺', member_id: 4, due_date: today, priority: 1, repeat: 'none', status: 'open', completed_at: null },
+        { id: 't6', title: 'Comprar regalo para Sofi', description: '', icon: '🎁', member_id: 2, due_date: addDays(today, 4), priority: 1, repeat: 'none', status: 'open', completed_at: null },
+        { id: 't7', title: 'Llevar el auto al service', description: '', icon: '🚗', member_id: null, due_date: null, priority: 0, repeat: 'none', status: 'open', completed_at: null },
+      ],
+      log: [{ id: 'l1', task_id: 't3', title: 'Ordenar los juguetes', icon: '🧸', member_id: 3, due_date: addDays(today, -1), done_at: new Date(Date.now() - 864e5).toISOString(), done_by: 'Demostración' }],
+    };
+    return data;
+  }
+  if (key === 'shopping') {
+    const it = (id: string, name: string, category: string, qty = '', checked = false) => ({ id, list_id: 'super', name, qty, category, checked, checked_at: null, created_at: new Date().toISOString() });
+    const data: ShoppingData = {
+      lists: [
+        { id: 'super', name: 'Supermercado', icon: '🛒', sort: 1 },
+        { id: 'feria', name: 'Verdulería', icon: '🥕', sort: 2 },
+      ],
+      items: [
+        it('i1', 'Leche', 'lacteos', '2'), it('i2', 'Bananas', 'verduleria', '1 kg'), it('i3', 'Yerba', 'almacen'), it('i4', 'Pan lactal', 'panaderia'),
+        it('i5', 'Detergente', 'limpieza'), it('i6', 'Pañales', 'bebe', '1 paquete'), it('i7', 'Huevos', 'lacteos', '12', true),
+      ],
+      catalog: [
+        { key: 'leche', name: 'Leche', category: 'lacteos', uses: 9 }, { key: 'pan lactal', name: 'Pan lactal', category: 'panaderia', uses: 7 },
+        { key: 'yogur', name: 'Yogur', category: 'lacteos', uses: 6 }, { key: 'manzanas', name: 'Manzanas', category: 'verduleria', uses: 5 },
+        { key: 'cafe', name: 'Café', category: 'almacen', uses: 4 }, { key: 'papel higienico', name: 'Papel higiénico', category: 'higiene', uses: 4 },
+        { key: 'fideos', name: 'Fideos', category: 'almacen', uses: 3 }, { key: 'queso cremoso', name: 'Queso cremoso', category: 'lacteos', uses: 3 },
+      ],
+    };
+    return data;
+  }
+  if (key === 'special') {
+    const data: SpecialData = {
+      items: [
+        { id: 's1', title: 'Cumple de Magnolia', kind: 'birthday', date: `${y - 4}-${addDays(today, 18).slice(5)}`, end_date: null, yearly: true, member_id: 3, emoji: '🎂', countdown: true },
+        { id: 's2', title: 'Vacaciones en la costa', kind: 'vacation', date: addDays(today, 40), end_date: addDays(today, 50), yearly: false, member_id: 4, emoji: '🏖️', countdown: true },
+        { id: 's3', title: 'Aniversario', kind: 'anniversary', date: `${y - 9}-${addDays(today, 95).slice(5)}`, end_date: null, yearly: true, member_id: 4, emoji: '💞', countdown: true },
+        { id: 's4', title: 'Cumple de la abuela', kind: 'birthday', date: `1958-${addDays(today, 6).slice(5)}`, end_date: null, yearly: true, member_id: null, emoji: '🎂', countdown: true },
+      ],
+      holidays: [{ title: 'Feriado nacional', date: addDays(today, 8) }],
+    };
+    return data;
+  }
+  if (key.startsWith('meals:')) {
+    const start = key.slice(6);
+    const d = (n: number) => addDays(start, n);
+    const data: MealsData = {
+      plan: [
+        { day: d(0), slot: 'almuerzo', text: 'Fideos con tuco', meal_id: null }, { day: d(0), slot: 'cena', text: 'Milanesas con puré', meal_id: 'm1' },
+        { day: d(1), slot: 'cena', text: 'Pizza casera', meal_id: 'm2' }, { day: d(2), slot: 'almuerzo', text: 'Ensalada y pollo', meal_id: null },
+        { day: d(2), slot: 'cena', text: 'Sopa de verduras', meal_id: null }, { day: d(3), slot: 'cena', text: 'Tarta de jamón y queso', meal_id: null },
+        { day: d(4), slot: 'cena', text: 'Hamburguesas', meal_id: null }, { day: d(5), slot: 'almuerzo', text: 'Asado', meal_id: 'm3' },
+        { day: d(0), slot: 'desayuno', text: 'Tostadas y frutas', meal_id: null }, { day: d(0), slot: 'merienda', text: 'Yogur con cereales', meal_id: null },
+      ],
+      saved: [
+        { id: 'm1', name: 'Milanesas con puré', emoji: '🍽️', slots: ['almuerzo', 'cena'], ingredients: ['Carne para milanesa', 'Pan rallado', 'Huevos', 'Papas'], uses: 6 },
+        { id: 'm2', name: 'Pizza casera', emoji: '🍕', slots: ['cena'], ingredients: ['Prepizza', 'Muzzarella', 'Puré de tomate'], uses: 4 },
+        { id: 'm3', name: 'Asado', emoji: '🔥', slots: ['almuerzo'], ingredients: ['Asado', 'Chorizos', 'Pan'], uses: 3 },
+        { id: 'm4', name: 'Tostadas y frutas', emoji: '🍞', slots: ['desayuno', 'merienda'], ingredients: [], uses: 2 },
+      ],
+    };
+    return data;
+  }
+  return undefined;
+}

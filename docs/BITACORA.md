@@ -34,9 +34,47 @@
 - Dominio propio.
 - Mover eventos recurrentes entre calendarios desde la app (hoy se hace desde Google).
 
-## Etapa 2 · Organización familiar (planificada)
-Tareas, lista de supermercado, menú semanal, clima ampliado, eventos especiales y cuentas regresivas.
-La base de datos y la navegación ya prevén estos módulos (interruptores en Configuración → General).
+## Etapa 2 · Organización familiar
+
+### Implementado (2026-11-30)
+- **Tareas** (`/tareas`): título, descripción, responsable, fecha límite, prioridad (baja/normal/alta), repetición
+  (diaria, días hábiles, semanal, cada 2 semanas, mensual) e ícono. Vista **por integrante** (una columna por
+  persona, estilo tablero de tareas) en tablet y **lista** agrupada (atrasadas, hoy, esta semana, más adelante, sin
+  fecha) en celular. Completar con un toque (con animación y mensaje), reabrir, pestaña **Completadas** con el
+  historial por día y quién la marcó. Las repetitivas pasan solas a la próxima fecha al completarse.
+- **Compras** (`/compras`): varias listas, agregado rápido con cantidad, **categoría adivinada** (verdulería,
+  carnes, lácteos, almacén, limpieza, etc.; aprende la que use la familia), marcar comprado, "En el carrito",
+  borrar comprados, editar/mover/quitar productos y **Habituales** (los más comprados, para volver a agregarlos con
+  un toque). Sugerencias mientras se escribe.
+- **Menú semanal** (`/menu`): grilla de 7 días × desayuno/almuerzo/merienda/cena (lista por día en celular),
+  semana anterior/siguiente, **comidas frecuentes** reutilizables con ícono e **ingredientes**, y botón
+  "Agregar a Compras" que manda los ingredientes a la lista (sin duplicar los que ya están).
+- **Fechas especiales** (`/fechas`): cumpleaños (con edad que cumple), aniversarios, viajes, vacaciones (rango de
+  días), feriados y eventos, que se repiten o no cada año, con integrante e ícono, y **cuenta regresiva** en tarjetas.
+  Feriados automáticos desde el calendario de feriados de Google si está habilitado. Desde el detalle de un evento
+  del calendario: "Destacar con cuenta regresiva".
+- **Widgets de Inicio**, junto a los integrantes: tareas para hoy (y atrasadas), comidas de hoy, próximas cuentas
+  regresivas y próximo feriado. Cada uno se activa/desactiva en Configuración → General → Pantalla de inicio.
+- **Clima ampliado**: sensación térmica, probabilidad de lluvia, humedad, viento, amanecer/atardecer, próximas
+  16 horas y 6 días con barra de mínima/máxima; aviso de lluvia probable en las próximas horas. Ubicación
+  configurable (ya estaba). Si la consulta ampliada fallara, se usa la básica.
+- **Sincronización entre dispositivos**: lo que se cambia en uno aparece en los demás en ~8 s con la pantalla del
+  módulo abierta (30 s en el resto). **Sin conexión**: se ven los últimos datos y los cambios quedan pendientes y se
+  envían al volver (con ids generados en el dispositivo, sin duplicar).
+- Celular: el menú inferior suma "Más" para los módulos que no entran (Menú, Fechas, Rutinas, Fotos).
+- Respaldo descargable ahora incluye tareas, historial, compras, menú y fechas.
+
+### Verificado
+- 9 pruebas nuevas del servidor (`test/org.test.ts`): tareas (repetitivas, reintentos sin duplicar, reabrir),
+  compras, habituales, menú, fechas, feriados, permisos, respaldo y compatibilidad con la configuración anterior.
+- Prueba en Chromium con **tablet y celular a la vez** (`test/e2e-org.ts`): lo agregado en el celular aparece en
+  la tablet en ~8 s, comprado se refleja en el otro, cambios sin conexión se envían al volver, ingredientes a
+  Compras, widgets y su desactivación. La prueba de la etapa 1 (`test/e2e-browser.ts`) sigue pasando.
+- Capturas en tablet 1280×800, iPad 1180×820, iPhone vertical y horizontal, y modo oscuro.
+
+### Pendiente / ideas
+- Sugerencias de comidas e ingredientes automáticos con IA (etapa 4).
+- Cumpleaños desde los contactos de Google (requeriría otro permiso; por ahora se cargan a mano).
 
 ## Etapa 3 · Dispositivo dedicado (planificada)
 Marco de fotos con almacenamiento de objetos, modo nocturno avanzado, configuración de pantalla, mejoras de quiosco y administración de dispositivos.

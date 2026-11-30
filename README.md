@@ -9,7 +9,7 @@ Diseño propio, inspirado en las pantallas familiares tipo "Skylight", con **Goo
 
 ## Estado
 
-**Etapa 1 (calendario funcional): implementada.** Ver [docs/BITACORA.md](docs/BITACORA.md) para funcionalidades, pendientes y decisiones.
+**Etapa 1 (calendario funcional) y Etapa 2 (tareas, compras, menú semanal, clima, fechas especiales y cuentas regresivas): implementadas.** Ver [docs/BITACORA.md](docs/BITACORA.md) para funcionalidades, pendientes y decisiones.
 
 | Documento | Contenido |
 |---|---|
@@ -62,9 +62,10 @@ Sin credenciales de Google se puede probar la interfaz con **"Ver demostración"
 
 ```bash
 cd server
-npm test                          # 15 pruebas de integración contra un Google Calendar simulado
+npm test                          # 24 pruebas: integración contra un Google Calendar simulado + etapa 2
 cd ../web && npm run build && cd ../server
 npx tsx test/e2e-browser.ts       # prueba en Chromium real: crear/editar/eliminar, sin conexión, cola pendiente
+npx tsx test/e2e-org.ts           # etapa 2 en Chromium: tablet + celular, sincronización y sin conexión
 ```
 
 Las pruebas usan un servidor simulado de Google (`server/test/mock-google.ts`) que reproduce syncToken incremental,

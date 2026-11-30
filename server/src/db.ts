@@ -133,6 +133,93 @@ const migrations: string[] = [
   ALTER TABLE calendars ADD COLUMN only_color text;
   UPDATE calendars SET sync_token = NULL, instances_refreshed_at = NULL;
   `,
+  // 3: etapa 2 (tareas, compras, menú semanal y fechas especiales). Los ids los genera el cliente
+  // (UUID) para poder crear elementos sin conexión y reenviarlos sin duplicar.
+  `
+  CREATE TABLE tasks (
+    id text PRIMARY KEY,
+    title text NOT NULL,
+    description text NOT NULL DEFAULT '',
+    icon text,
+    member_id int REFERENCES members(id) ON DELETE SET NULL,
+    due_date date,
+    priority smallint NOT NULL DEFAULT 1,
+    repeat text NOT NULL DEFAULT 'none',
+    status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','done')),
+    completed_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE task_log (
+    id bigserial PRIMARY KEY,
+    task_id text REFERENCES tasks(id) ON DELETE SET NULL,
+    title text NOT NULL,
+    icon text,
+    member_id int REFERENCES members(id) ON DELETE SET NULL,
+    due_date date,
+    done_at timestamptz NOT NULL DEFAULT now(),
+    done_by text
+  );
+  CREATE INDEX task_log_recent ON task_log (done_at DESC);
+  CREATE TABLE shopping_lists (
+    id text PRIMARY KEY,
+    name text NOT NULL,
+    icon text,
+    sort int NOT NULL DEFAULT 0,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE shopping_items (
+    id text PRIMARY KEY,
+    list_id text NOT NULL REFERENCES shopping_lists(id) ON DELETE CASCADE,
+    name text NOT NULL,
+    qty text NOT NULL DEFAULT '',
+    category text NOT NULL DEFAULT 'otros',
+    checked boolean NOT NULL DEFAULT false,
+    checked_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX shopping_items_list ON shopping_items (list_id);
+  -- Productos habituales: se aprenden solos al agregar productos.
+  CREATE TABLE shopping_catalog (
+    key text PRIMARY KEY,
+    name text NOT NULL,
+    category text NOT NULL,
+    uses int NOT NULL DEFAULT 1,
+    last_used timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE meal_plan (
+    day date NOT NULL,
+    slot text NOT NULL CHECK (slot IN ('desayuno','almuerzo','merienda','cena')),
+    text text NOT NULL,
+    meal_id text,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (day, slot)
+  );
+  CREATE TABLE saved_meals (
+    id text PRIMARY KEY,
+    name text NOT NULL,
+    emoji text,
+    slots text[] NOT NULL DEFAULT '{}',
+    ingredients text[] NOT NULL DEFAULT '{}',
+    uses int NOT NULL DEFAULT 0,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE special_dates (
+    id text PRIMARY KEY,
+    title text NOT NULL,
+    kind text NOT NULL DEFAULT 'other',
+    date date NOT NULL,
+    end_date date,
+    yearly boolean NOT NULL DEFAULT false,
+    member_id int REFERENCES members(id) ON DELETE SET NULL,
+    emoji text,
+    countdown boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  INSERT INTO shopping_lists (id, name, icon, sort) VALUES ('super', 'Supermercado', '🛒', 1);
+  INSERT INTO meta VALUES ('org_version', '1');
+  `,
 ];
 
 export async function migrate() {
@@ -155,6 +242,21 @@ export async function bumpVersion() {
   const { rows } = await q<{ value: string }>(`UPDATE meta SET value = (value::bigint + 1)::text WHERE key = 'version' RETURNING value`);
   cachedVersion = Number(rows[0].value);
   return cachedVersion;
+}
+// Contador aparte para tareas, compras, menú y fechas: un cambio en la lista de compras no obliga
+// a los dispositivos a volver a pedir los eventos del calendario.
+let cachedOrgVersion: number | null = null;
+export async function bumpOrgVersion() {
+  const { rows } = await q<{ value: string }>(`UPDATE meta SET value = (value::bigint + 1)::text WHERE key = 'org_version' RETURNING value`);
+  cachedOrgVersion = Number(rows[0].value);
+  return cachedOrgVersion;
+}
+export async function getOrgVersion() {
+  if (cachedOrgVersion === null) {
+    const { rows } = await q<{ value: string }>(`SELECT value FROM meta WHERE key = 'org_version'`);
+    cachedOrgVersion = Number(rows[0]?.value ?? 0);
+  }
+  return cachedOrgVersion;
 }
 export async function getVersion() {
   if (cachedVersion === null) {

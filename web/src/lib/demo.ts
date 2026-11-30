@@ -15,8 +15,9 @@ export function demoBootstrap(): Bootstrap {
       syncIntervalSec: 120,
       dayStart: '07:00',
       nightStart: '23:00',
-      modules: { tasks: true, shopping: true, meals: true, routines: true, photos: true },
+      modules: { tasks: true, shopping: true, meals: true, special: true, routines: true, photos: true },
       showWeather: true,
+      widgets: { countdowns: true, holidays: true, meals: true, tasks: true },
     },
     members: [
       { id: 1, name: 'Hernán', color: 'blue', avatar: 'H', sort: 1 },

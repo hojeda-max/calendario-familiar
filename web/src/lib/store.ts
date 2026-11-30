@@ -13,13 +13,16 @@ export interface Toast {
   kind: 'info' | 'error' | 'ok';
 }
 
-interface OutboxOp {
+export interface OutboxOp {
   opId: string;
-  type: 'create' | 'update' | 'delete';
+  type: 'create' | 'update' | 'delete' | 'api';
   eventId?: number | string;
   body?: unknown;
   scope?: 'single' | 'all';
   label: string;
+  // Solo para type 'api' (tareas, compras, menú, fechas).
+  method?: string;
+  path?: string;
 }
 
 interface State {
@@ -37,6 +40,7 @@ interface State {
   outbox: OutboxOp[];
   toasts: Toast[];
   googleConfigured: boolean;
+  orgVersion: number; // versión de tareas/compras/menú/fechas en el servidor
 }
 
 let state: State = {
@@ -54,6 +58,7 @@ let state: State = {
   outbox: [],
   toasts: [],
   googleConfigured: true,
+  orgVersion: 0,
 };
 const listeners = new Set<() => void>();
 function set(patch: Partial<State>) {
@@ -154,7 +159,7 @@ export async function init() {
     idbGet<OutboxOp[]>('outbox'),
     idbGet<string>('lastContact'),
   ]);
-  if (cachedBoot) set({ boot: cachedBoot, status: 'ready', events: cachedEvents ?? [], outbox: outbox ?? [], lastSyncedAt: null, lastContactAt: lastContact ?? null });
+  if (cachedBoot) set({ boot: normalizeBoot(cachedBoot), status: 'ready', events: cachedEvents ?? [], outbox: outbox ?? [], lastSyncedAt: null, lastContactAt: lastContact ?? null });
 
   try {
     const boot = await api<Bootstrap>('/api/bootstrap');
@@ -172,8 +177,25 @@ export async function init() {
   startPolling();
 }
 
-function applyBoot(boot: Bootstrap) {
+/** Completa valores nuevos que una caché guardada por una versión anterior puede no tener. */
+function normalizeBoot(boot: Bootstrap): Bootstrap {
+  const st = boot.settings as Partial<Bootstrap['settings']> & Bootstrap['settings'];
+  const defaultsM = { tasks: true, shopping: true, meals: true, special: true, routines: true, photos: true };
+  const defaultsW = { countdowns: true, holidays: true, meals: true, tasks: true };
+  return {
+    ...boot,
+    settings: {
+      ...st,
+      modules: Object.assign(defaultsM, st.modules),
+      widgets: Object.assign(defaultsW, st.widgets ?? {}),
+    },
+  };
+}
+
+function applyBoot(raw: Bootstrap) {
+  const boot = normalizeBoot(raw);
   knownVersion = boot.version;
+  if (boot.orgVersion !== undefined && boot.orgVersion !== state.orgVersion) set({ orgVersion: boot.orgVersion });
   set({ boot, status: 'ready', googleConfigured: boot.googleConfigured, needsReauth: boot.accounts.filter((a) => a.status !== 'ok').length });
   idbSet('boot', boot);
 }
@@ -189,24 +211,39 @@ export async function refreshBoot() {
 
 // ---------- Sondeo liviano de cambios ----------
 let pollTimer: number | undefined;
-function startPolling() {
+let fastPollers = 0;
+function schedulePoll() {
   window.clearInterval(pollTimer);
-  pollTimer = window.setInterval(poll, 30_000);
+  // Más seguido mientras alguien mira una lista compartida (p. ej., compras desde dos celulares).
+  pollTimer = window.setInterval(poll, fastPollers > 0 ? 8_000 : 30_000);
+}
+let listening = false;
+function startPolling() {
+  schedulePoll();
+  if (listening) return;
+  listening = true;
   window.addEventListener('online', () => poll());
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && poll());
+}
+/** Pide consultas de cambios más frecuentes mientras la pantalla que lo llama está abierta. */
+export function fastPoll(on: boolean) {
+  fastPollers += on ? 1 : -1;
+  if (state.status === 'ready' && !state.demo) schedulePoll();
 }
 
 export async function poll() {
   if (state.demo || state.status !== 'ready') return;
   try {
-    const s = await api<{ version: number; lastSyncedAt: string | null; accountsNeedingReauth: number }>('/api/status', { timeoutMs: 15_000 });
+    const s = await api<{ version: number; orgVersion?: number; lastSyncedAt: string | null; accountsNeedingReauth: number }>('/api/status', { timeoutMs: 15_000 });
     markOnline();
+    // Primero se envían los cambios pendientes, para no pisarlos con datos del servidor.
+    if (state.outbox.length) await flushOutbox();
     set({ lastSyncedAt: s.lastSyncedAt, needsReauth: s.accountsNeedingReauth });
+    if (s.orgVersion !== undefined && s.orgVersion !== state.orgVersion) set({ orgVersion: s.orgVersion });
     if (s.version !== knownVersion) {
       await refreshBoot();
       if (currentRange) await loadRange(currentRange.start, currentRange.end, true);
     }
-    if (state.outbox.length) flushOutbox();
   } catch (e) {
     handleNetError(e);
   }
@@ -273,6 +310,7 @@ async function saveOutbox(outbox: OutboxOp[]) {
 }
 
 async function send(op: OutboxOp) {
+  if (op.type === 'api') return api(op.path!, { method: op.method, body: op.body });
   if (op.type === 'create') return api('/api/events', { method: 'POST', body: op.body });
   if (op.type === 'update') return api(`/api/events/${op.eventId}`, { method: 'PATCH', body: op.body });
   return api(`/api/events/${op.eventId}?scope=${op.scope ?? 'single'}`, { method: 'DELETE' });
@@ -287,7 +325,7 @@ async function mutate(op: OutboxOp, optimistic: () => void) {
   try {
     await send(op);
     markOnline();
-    await refreshAfterWrite();
+    if (op.type !== 'api') await refreshAfterWrite();
     return true;
   } catch (e) {
     if (e instanceof OfflineError || (e instanceof ApiError && e.status === 503 && !navigator.onLine)) {
@@ -329,10 +367,43 @@ export async function flushOutbox() {
     if (!queue.length) {
       setEvents(state.events.filter((e) => !e.pending));
       await refreshAfterWrite();
+      // Fuerza a las pantallas de tareas/compras/menú a releer los datos ya confirmados.
+      set({ orgVersion: state.orgVersion + 0.5 });
       toast('Cambios pendientes enviados', 'ok');
     }
   } finally {
     flushing = false;
+  }
+}
+
+/** Cambio de tareas/compras/menú/fechas: se aplica en pantalla al instante y, sin conexión, queda en cola. */
+export async function apiMutate(method: string, path: string, body: unknown, label: string, optimistic: () => void) {
+  if (state.demo) {
+    optimistic();
+    return true;
+  }
+  optimistic();
+  // Si ya hay cambios esperando, este va detrás de ellos para respetar el orden (p. ej., crear y luego completar).
+  if (state.outbox.length) {
+    await saveOutbox([...state.outbox, { opId: newClientId(), type: 'api', method, path, body, label }]);
+    flushOutbox();
+    return true;
+  }
+  try {
+    await send({ opId: newClientId(), type: 'api', method, path, body, label });
+    markOnline();
+    return true;
+  } catch (e) {
+    if (e instanceof OfflineError || (e instanceof ApiError && e.status >= 502 && !navigator.onLine)) {
+      set({ online: false });
+      await saveOutbox([...state.outbox, { opId: newClientId(), type: 'api', method, path, body, label }]);
+      return true;
+    }
+    if (e instanceof ApiError && e.status === 401) set({ status: 'anon', boot: null });
+    else toast(e instanceof Error ? e.message : 'No se pudo guardar', 'error');
+    // Se vuelve a leer del servidor para deshacer el cambio optimista.
+    set({ orgVersion: state.orgVersion + 0.5 });
+    return false;
   }
 }
 

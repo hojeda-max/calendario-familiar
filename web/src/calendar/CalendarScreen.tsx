@@ -10,6 +10,7 @@ import { colorClass } from '../lib/colors';
 import { Avatar, Button, Sheet, Toggle } from '../components/ui';
 import { AgendaView, DayView, MembersView, MonthView, WeekView } from './views';
 import { EventDetail, EventForm, type FormTarget } from './EventSheets';
+import { HomeWidgets } from '../components/HomeWidgets';
 
 const VIEWS: { id: ViewName; label: string }[] = [
   { id: 'week', label: 'Semana' },
@@ -187,9 +188,16 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
         </span>
       </div>
 
-      {/* Filtro rápido por integrante */}
+      {/* Inicio en celular: widgets (tareas, comidas, cuentas regresivas) en su propia fila */}
+      {home && phone && (
+        <div className="no-scrollbar -mx-2 flex gap-2 overflow-x-auto px-2 pb-1">
+          <HomeWidgets today={today} />
+        </div>
+      )}
+
+      {/* Filtro rápido por integrante (y, en Inicio, los widgets a continuación) */}
       {!phone && boot.members.length > 0 && (
-        <div className="no-scrollbar flex gap-2 overflow-x-auto short:hidden">
+        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 short:hidden">
           {boot.members.map((m) => {
             const off = hiddenMembers.has(m.id);
             return (
@@ -204,6 +212,7 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
               </button>
             );
           })}
+          {home && <HomeWidgets today={today} lead={<span className="mx-1 w-px shrink-0 self-stretch bg-line" aria-hidden />} />}
         </div>
       )}
 

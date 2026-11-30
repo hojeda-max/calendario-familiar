@@ -10,6 +10,10 @@ import { CalendarScreen } from './calendar/CalendarScreen';
 import { SettingsScreen } from './settings/SettingsScreen';
 import { Login } from './screens/Login';
 import { ComingSoon } from './screens/ComingSoon';
+import { TasksScreen } from './screens/TasksScreen';
+import { ShoppingScreen } from './screens/ShoppingScreen';
+import { MealsScreen } from './screens/MealsScreen';
+import { SpecialScreen } from './screens/SpecialScreen';
 
 /** Aplica el tema (claro/oscuro) y el tamaño de texto de este dispositivo. */
 function useTheme() {
@@ -49,6 +53,10 @@ export default function App() {
   if (path === '/') content = <CalendarScreen home />;
   else if (path.startsWith('/calendario')) content = <CalendarScreen />;
   else if (path.startsWith('/configuracion')) content = <SettingsScreen />;
+  else if (path.startsWith('/tareas')) content = <TasksScreen />;
+  else if (path.startsWith('/compras')) content = <ShoppingScreen />;
+  else if (path.startsWith('/menu')) content = <MealsScreen />;
+  else if (path.startsWith('/fechas')) content = <SpecialScreen />;
   else content = <ComingSoon path={path} />;
   return (
     <>
