@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { colorClass } from '../lib/colors';
 import type { Member } from '../lib/types';
@@ -32,7 +33,9 @@ export function Sheet({ open, onClose, title, children, footer, wide = false }: 
     return () => window.removeEventListener('keydown', k);
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  // Se dibuja directo en <body>: dentro de una zona con desplazamiento (pantallas de módulos) Safari en iPhone
+  // recorta los elementos fijos y la hoja quedaba cortada y tapada por la barra de abajo.
+  return createPortal(
     <div className="anim-fade fixed inset-0 z-50 flex items-end justify-center bg-black/35 sm:items-center sm:p-6" onClick={onClose}>
       <div
         role="dialog"
@@ -49,7 +52,8 @@ export function Sheet({ open, onClose, title, children, footer, wide = false }: 
         <div className="scroll-y min-h-0 flex-1 px-6 pb-4">{children}</div>
         {footer && <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line px-6 py-4">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

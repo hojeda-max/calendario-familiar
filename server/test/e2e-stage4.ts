@@ -180,6 +180,49 @@ try {
   if (!created.rows[0].days.includes(isoDow)) console.log('  (la rutina de la mañana no incluye hoy: ' + created.rows[0].days + ')');
   step(`iPad: rutina de la mañana creada desde plantilla (${created.rows[0].steps} pasos)`);
 
+  // ---- Editor de rutinas en celular vertical, iPad y computadora: la hoja entera a la vista y "Guardar" tocable ----
+  // (En el iPhone la hoja quedaba dentro de la zona con desplazamiento: cortada arriba y "Guardar" tapado por la barra.)
+  const desktopCtx = await browser.newContext({ ...opts, viewport: { width: 1440, height: 900 } });
+  const phoneAdminCtx = await browser.newContext({ ...opts, ...devices['iPhone 13'] });
+  for (const [label, ctx] of [['celular', phoneAdminCtx], ['iPad', ipadCtx], ['computadora', desktopCtx]] as const) {
+    const p = label === 'iPad' ? ipad : await ctx.newPage();
+    if (label !== 'iPad') {
+      await p.goto(BASE);
+      await api(p, 'POST', '/api/test/login', { email: 'hernan@test.com', role: 'admin' });
+    }
+    await p.goto(`${BASE}/rutinas?integrante=${magnolia}`);
+    await p.getByRole('button', { name: /Editar/ }).first().click();
+    await p.getByRole('button', { name: /Rutina de la noche/ }).click();
+    const dlg = p.getByRole('dialog').last();
+    await dlg.getByRole('button', { name: 'Guardar' }).waitFor();
+    await p.waitForTimeout(900);
+    const check = await p.evaluate(() => {
+      const d = [...document.querySelectorAll('[role=dialog]')].at(-1)!;
+      const box = d.getBoundingClientRect();
+      const save = [...d.querySelectorAll('button')].find((b) => b.textContent?.includes('Guardar'))!.getBoundingClientRect();
+      const hit = document.elementFromPoint(save.x + save.width / 2, save.y + save.height / 2);
+      const steps = [...d.querySelectorAll('input[aria-label^="Paso"]')].map((i) => i.getBoundingClientRect().width);
+      return {
+        inBody: d.parentElement?.parentElement === document.body,
+        top: box.top, bottom: box.bottom, h: innerHeight, w: innerWidth, right: box.right,
+        saveTappable: Boolean(hit?.closest('button')?.textContent?.includes('Guardar')),
+        minStep: Math.min(...steps),
+      };
+    });
+    if (!check.inBody) fail(`${label}: la hoja no se dibuja sobre toda la pantalla`);
+    if (check.top < 0 || check.bottom > check.h + 1 || check.right > check.w + 1) fail(`${label}: la hoja se sale de la pantalla ${JSON.stringify(check)}`);
+    if (!check.saveTappable) fail(`${label}: "Guardar" está tapado ${JSON.stringify(check)}`);
+    if (check.minStep < 150) fail(`${label}: el nombre del paso quedó muy angosto (${check.minStep} px)`);
+    // El contenido se desplaza dentro de la hoja hasta el último paso.
+    await dlg.getByLabel('Paso 5').scrollIntoViewIfNeeded();
+    await p.screenshot({ path: `${OUT}/rutina-editar-${label}.png` });
+    await dlg.getByRole('button', { name: 'Cancelar' }).click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
+  }
+  await desktopCtx.close();
+  await phoneAdminCtx.close();
+  step('editor de rutinas: entero a la vista y con "Guardar" tocable en celular, iPad y computadora');
+
   // ---- La tablet de la cocina ----
   const code = (await api(ipad, 'POST', '/api/devices/pair-code', {})).code;
   await tablet.goto(BASE);

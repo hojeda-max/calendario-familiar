@@ -1,6 +1,7 @@
 // Rutinas infantiles (pensadas para Magnolia): pasos con íconos grandes que se marcan con un toque, voz
 // que lee cada paso, estrellas, festejo al terminar, objetivo semanal y recompensas. Se usa sin saber leer.
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowUp, Check, Gift, History, Minus, Pencil, Plus, Star, Trash2, Trophy, Undo2, Volume2 } from 'lucide-react';
 import { toast, useStore } from '../lib/store';
 import { orgChange, uid, useOrg } from '../lib/org';
@@ -363,7 +364,7 @@ function Celebration({ text, emoji, onDone }: { text: string; emoji: string; onD
       })),
     [emoji],
   );
-  return (
+  return createPortal(
     <div className="anim-fade fixed inset-0 z-[70] flex items-center justify-center overflow-hidden bg-black/45" onClick={onDone} role="alert">
       {bits.map((b, i) => (
         <span key={i} className="confetti" style={{ left: `${b.left}%`, fontSize: b.size, ['--dx' as string]: b.dx, ['--rot' as string]: b.rot, ['--dur' as string]: b.dur, ['--delay' as string]: b.delay }}>
@@ -374,7 +375,8 @@ function Celebration({ text, emoji, onDone }: { text: string; emoji: string; onD
         <div className="text-8xl" aria-hidden>{emoji}</div>
         <div className="mt-4 text-3xl font-black leading-tight">{text}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -714,7 +716,8 @@ function RoutineForm({ init, onClose }: { init: { r: Routine; steps: RoutineStep
           </>
         ) : (
           <>
-            {!init.isNew && <Button kind="danger" className="mr-auto" onClick={() => setConfirmDel(true)}><Trash2 size={20} /> Eliminar</Button>}
+            {/* En el celular solo el tacho, para que Cancelar y Guardar entren en la misma fila. */}
+            {!init.isNew && <Button kind="danger" className="mr-auto" title="Eliminar la rutina" onClick={() => setConfirmDel(true)}><Trash2 size={20} /> <span className="sr-only sm:not-sr-only">Eliminar</span></Button>}
             <Button kind="ghost" onClick={onClose}>Cancelar</Button>
             <Button kind="primary" onClick={save}><Check size={20} /> Guardar</Button>
           </>
@@ -756,19 +759,20 @@ function RoutineForm({ init, onClose }: { init: { r: Routine; steps: RoutineStep
         <Field label="Pasos" group>
           <div className="space-y-2">
             {steps.map((s, i) => (
-              <div key={s.id} className="flex items-center gap-2 rounded-2xl bg-surface-2 p-2">
+              <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface-2 p-2 sm:flex-nowrap">
                 <button type="button" onClick={() => setIconFor(s.id)} className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-surface text-3xl" aria-label="Elegir ícono">
                   {s.icon ?? '⭐'}
                 </button>
-                <input className={`${inputCls} !min-h-12 min-w-0 flex-1`} value={s.title} maxLength={60} onChange={(e) => upStep(s.id, { title: e.target.value })} placeholder="Paso" />
-                <button type="button" onClick={() => upStep(s.id, { stars: s.stars >= 3 ? 0 : s.stars + 1 })} className="h-12 min-w-14 rounded-xl bg-surface px-2 text-base font-bold" title="Estrellas de este paso">
-                  {s.stars ? '⭐'.repeat(s.stars) : '—'}
-                </button>
-                <div className="flex flex-col">
-                  <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="grid h-6 w-9 place-items-center text-ink-3 disabled:opacity-30" aria-label="Subir"><ArrowUp size={18} /></button>
-                  <button type="button" onClick={() => move(i, 1)} disabled={i === steps.length - 1} className="grid h-6 w-9 place-items-center text-ink-3 disabled:opacity-30" aria-label="Bajar"><ArrowDown size={18} /></button>
+                {/* En el celular el nombre ocupa toda la fila y los controles pasan abajo. */}
+                <input className={`${inputCls} !min-h-12 min-w-0 flex-1 basis-[calc(100%-4.5rem)] sm:basis-auto`} value={s.title} maxLength={60} onChange={(e) => upStep(s.id, { title: e.target.value })} placeholder="Paso" aria-label={`Paso ${i + 1}`} />
+                <div className="ml-auto flex items-center gap-1">
+                  <button type="button" onClick={() => upStep(s.id, { stars: s.stars >= 3 ? 0 : s.stars + 1 })} className="h-12 min-w-14 rounded-xl bg-surface px-2 text-base font-bold" title="Estrellas de este paso" aria-label={`Estrellas: ${s.stars}`}>
+                    {s.stars ? '⭐'.repeat(s.stars) : '—'}
+                  </button>
+                  <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="grid h-12 w-10 place-items-center text-ink-3 disabled:opacity-30" aria-label="Subir"><ArrowUp size={20} /></button>
+                  <button type="button" onClick={() => move(i, 1)} disabled={i === steps.length - 1} className="grid h-12 w-10 place-items-center text-ink-3 disabled:opacity-30" aria-label="Bajar"><ArrowDown size={20} /></button>
+                  <button type="button" onClick={() => setSteps((l) => l.filter((x) => x.id !== s.id))} className="grid h-12 w-10 place-items-center text-ink-3" aria-label="Quitar paso"><Trash2 size={20} /></button>
                 </div>
-                <button type="button" onClick={() => setSteps((l) => l.filter((x) => x.id !== s.id))} className="grid h-12 w-10 place-items-center text-ink-3" aria-label="Quitar paso"><Trash2 size={20} /></button>
               </div>
             ))}
             <Button onClick={() => setSteps((l) => [...l, { id: uid(), routine_id: r.id, title: '', icon: '⭐', stars: 1, sort: l.length }])}>
