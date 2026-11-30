@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Droplets, Moon, Sun, Sunrise, Sunset, Thermometer, Umbrella, Wind, type LucideIcon } from 'lucide-react';
 import { api } from '../lib/api';
+import { idbGet, idbSet } from '../lib/idb';
 import { useStore } from '../lib/store';
 import type { Weather } from '../lib/types';
 import { fmtWeekdayShort } from '../lib/time';
@@ -37,12 +38,15 @@ export function useWeather() {
     if (demo) return setW(DEMO);
     if (!enabled) return;
     let alive = true;
+    // Sin conexión se muestra el último pronóstico guardado en el dispositivo.
+    if (!cached) idbGet<Weather>('weather').then((d) => alive && d && !cached && setW(d));
     const load = () =>
       api<Weather>('/api/weather')
         .then((d) => {
           if (!alive || d.unavailable) return;
           cached = d;
           setW(d);
+          idbSet('weather', d);
         })
         .catch(() => {});
     load();

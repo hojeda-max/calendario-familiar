@@ -1,5 +1,5 @@
 // Datos de ejemplo de la etapa 2 para el modo demostración (viven solo en este navegador).
-import type { MealsData, ShoppingData, SpecialData, TasksData } from './types';
+import type { PhotosData, MealsData, ShoppingData, SpecialData, TasksData } from './types';
 import { addDays, localDate } from './time';
 
 const TZ = 'America/Argentina/Buenos_Aires';
@@ -74,5 +74,38 @@ export function demoOrg(key: string): unknown {
     };
     return data;
   }
+  if (key === 'photos') return demoPhotos();
   return undefined;
+}
+
+/** Paisajes dibujados (SVG) para mostrar el marco de fotos en el modo demostración. */
+function demoPhotos(): PhotosData {
+  const palettes = [
+    ['#f7b267', '#f4845f', '#7a9e7e', '#4f7360', '#fff1c1'],
+    ['#9ad1f5', '#d9f0ff', '#6ab187', '#3d7a5c', '#fffbe0'],
+    ['#2d3561', '#c05c7e', '#f3826f', '#ffb961', '#ffe6a7'],
+    ['#b8e1dd', '#f6f7d7', '#88b04b', '#5b7f3a', '#ffffff'],
+    ['#ffd1dc', '#ffe5b4', '#b5838d', '#6d6875', '#fffaf0'],
+    ['#4b6cb7', '#a1c4fd', '#3a6073', '#16222a', '#f0f8ff'],
+  ];
+  const svg = (p: string[], i: number) =>
+    'data:image/svg+xml;utf8,' +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p[0]}"/><stop offset="1" stop-color="${p[1]}"/></linearGradient></defs>` +
+        `<rect width="1600" height="1000" fill="url(#s)"/><circle cx="${300 + i * 190}" cy="${260 + (i % 3) * 40}" r="110" fill="${p[4]}" opacity=".9"/>` +
+        `<path d="M0 640 Q 400 ${480 + i * 15} 800 620 T 1600 ${560 + i * 10} V1000 H0Z" fill="${p[2]}"/>` +
+        `<path d="M0 780 Q 500 ${660 - i * 10} 1000 760 T 1600 740 V1000 H0Z" fill="${p[3]}"/></svg>`,
+    );
+  const captions = ['Atardecer en la costa', 'Día de campo', 'Vacaciones en el sur', 'Plaza del barrio', 'Cumple de Magnolia', 'Noche en la montaña'];
+  const now = Date.now();
+  return {
+    albums: [
+      { id: 'a1', name: 'Vacaciones', sort: 1 },
+      { id: 'a2', name: 'Familia', sort: 2 },
+    ],
+    photos: palettes.map((p, i) => ({
+      id: `demo${i}`, album_id: i % 2 ? 'a2' : 'a1', width: 1600, height: 1000, caption: captions[i], in_frame: true, taken_at: null,
+      uploaded_by: 'Demostración', created_at: new Date(now - i * 864e5).toISOString(), demoSrc: svg(p, i),
+    })),
+  };
 }

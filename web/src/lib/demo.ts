@@ -18,6 +18,7 @@ export function demoBootstrap(): Bootstrap {
       modules: { tasks: true, shopping: true, meals: true, special: true, routines: true, photos: true },
       showWeather: true,
       widgets: { countdowns: true, holidays: true, meals: true, tasks: true },
+      frame: { intervalSec: 12, order: 'random', transition: 'zoom', fit: 'cover', showClock: true, showWeather: true, showCaption: true, showNextEvent: true, albums: [] },
     },
     members: [
       { id: 1, name: 'Hernán', color: 'blue', avatar: 'H', sort: 1 },

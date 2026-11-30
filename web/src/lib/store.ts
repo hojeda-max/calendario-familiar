@@ -5,7 +5,7 @@ import { api, ApiError, OfflineError } from './api';
 import { idbClear, idbGet, idbSet } from './idb';
 import type { Bootstrap, CalEvent, EventInput } from './types';
 import { demoBootstrap, demoEvents } from './demo';
-import { addDays, localDate, zonedToUtc } from './time';
+import { addDays, localDate, startOfWeek, zonedToUtc } from './time';
 
 export interface Toast {
   id: number;
@@ -41,6 +41,25 @@ interface State {
   toasts: Toast[];
   googleConfigured: boolean;
   orgVersion: number; // versión de tareas/compras/menú/fechas en el servidor
+  photoVersion: number; // versión de las fotos y álbumes
+}
+
+/** Respuesta de /api/status. */
+export interface ServerStatus {
+  version: number;
+  orgVersion?: number;
+  photoVersion?: number;
+  displayRev?: number;
+  commandId?: string | null;
+  lastSyncedAt: string | null;
+  accountsNeedingReauth: number;
+}
+let statusHook: ((s: ServerStatus) => void) | null = null;
+let bootHook: ((b: Bootstrap) => void) | null = null;
+/** Los usa display.ts (perfil de pantalla y órdenes remotas) sin crear dependencias circulares. */
+export function setHooks(h: { status?: (s: ServerStatus) => void; boot?: (b: Bootstrap) => void }) {
+  if (h.status) statusHook = h.status;
+  if (h.boot) bootHook = h.boot;
 }
 
 let state: State = {
@@ -59,6 +78,7 @@ let state: State = {
   toasts: [],
   googleConfigured: true,
   orgVersion: 0,
+  photoVersion: 0,
 };
 const listeners = new Set<() => void>();
 function set(patch: Partial<State>) {
@@ -165,6 +185,7 @@ export async function init() {
     const boot = await api<Bootstrap>('/api/bootstrap');
     applyBoot(boot);
     markOnline();
+    prefetchForOffline();
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) {
       const me = await api<{ googleConfigured: boolean }>('/api/me').catch(() => ({ googleConfigured: true }));
@@ -182,12 +203,14 @@ function normalizeBoot(boot: Bootstrap): Bootstrap {
   const st = boot.settings as Partial<Bootstrap['settings']> & Bootstrap['settings'];
   const defaultsM = { tasks: true, shopping: true, meals: true, special: true, routines: true, photos: true };
   const defaultsW = { countdowns: true, holidays: true, meals: true, tasks: true };
+  const defaultsF = { intervalSec: 20, order: 'random', transition: 'zoom', fit: 'cover', showClock: true, showWeather: true, showCaption: true, showNextEvent: true, albums: [] };
   return {
     ...boot,
     settings: {
       ...st,
       modules: Object.assign(defaultsM, st.modules),
       widgets: Object.assign(defaultsW, st.widgets ?? {}),
+      frame: Object.assign(defaultsF, st.frame ?? {}) as Bootstrap['settings']['frame'],
     },
   };
 }
@@ -198,6 +221,7 @@ function applyBoot(raw: Bootstrap) {
   if (boot.orgVersion !== undefined && boot.orgVersion !== state.orgVersion) set({ orgVersion: boot.orgVersion });
   set({ boot, status: 'ready', googleConfigured: boot.googleConfigured, needsReauth: boot.accounts.filter((a) => a.status !== 'ok').length });
   idbSet('boot', boot);
+  bootHook?.(boot);
 }
 
 export async function refreshBoot() {
@@ -234,12 +258,14 @@ export function fastPoll(on: boolean) {
 export async function poll() {
   if (state.demo || state.status !== 'ready') return;
   try {
-    const s = await api<{ version: number; orgVersion?: number; lastSyncedAt: string | null; accountsNeedingReauth: number }>('/api/status', { timeoutMs: 15_000 });
+    const s = await api<ServerStatus>('/api/status', { timeoutMs: 15_000 });
     markOnline();
     // Primero se envían los cambios pendientes, para no pisarlos con datos del servidor.
     if (state.outbox.length) await flushOutbox();
     set({ lastSyncedAt: s.lastSyncedAt, needsReauth: s.accountsNeedingReauth });
     if (s.orgVersion !== undefined && s.orgVersion !== state.orgVersion) set({ orgVersion: s.orgVersion });
+    if (s.photoVersion !== undefined && s.photoVersion !== state.photoVersion) set({ photoVersion: s.photoVersion });
+    statusHook?.(s);
     if (s.version !== knownVersion) {
       await refreshBoot();
       if (currentRange) await loadRange(currentRange.start, currentRange.end, true);
@@ -443,11 +469,52 @@ export function deleteEvent(ev: CalEvent, scope: 'single' | 'all') {
   });
 }
 
+// ---------- Sin conexión: datos de las próximas semanas y de todos los módulos ----------
+// Al abrir la app (y cada 6 horas) se guardan en el dispositivo los eventos de −2/+13 semanas y los datos de
+// tareas, compras, menú y fechas, aunque esas pantallas no se hayan abierto. Así, sin Internet se puede
+// recorrer el calendario y consultar todo lo demás.
+let prefetchTimer: number | undefined;
+export async function prefetchForOffline() {
+  if (state.demo) return;
+  window.clearTimeout(prefetchTimer);
+  prefetchTimer = window.setTimeout(prefetchForOffline, 6 * 3600_000);
+  const tz = state.boot?.settings.timeZone ?? 'America/Argentina/Buenos_Aires';
+  const today = localDate(new Date(), tz);
+  const start = zonedToUtc(addDays(today, -14), '00:00', tz).toISOString();
+  const end = zonedToUtc(addDays(today, 90), '00:00', tz).toISOString();
+  try {
+    const { events } = await api<{ events: CalEvent[] }>(`/api/events?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`, { timeoutMs: 40_000 });
+    mergeRange(events, start, end);
+  } catch {
+    /* sin conexión: queda lo que ya había */
+  }
+  const mods = state.boot?.settings.modules;
+  const wk = startOfWeek(today);
+  const jobs: [string, string, boolean][] = [
+    ['tasks', '/api/tasks', !!mods?.tasks],
+    [`meals:${wk}`, `/api/meals?start=${wk}&end=${addDays(wk, 7)}`, !!mods?.meals],
+    ['shopping', '/api/shopping', !!mods?.shopping],
+    ['special', '/api/special', !!mods?.special],
+    ['photos', '/api/photos', !!mods?.photos],
+  ];
+  for (const [key, path, on] of jobs) {
+    if (!on) continue;
+    // Con cambios sin enviar no se pisa la copia local (se releerá al enviarlos).
+    if (state.outbox.some((o) => o.type === 'api')) break;
+    const d = await api(path).catch(() => undefined);
+    if (d !== undefined) await idbSet('org:' + key, d);
+  }
+  // Pedir al navegador que no borre los datos guardados (Android puede liberar espacio solo).
+  navigator.storage?.persist?.().catch(() => {});
+}
+
 // ---------- Sesión ----------
 export async function logout() {
   await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
   await idbClear();
+  await caches?.delete?.('photos').catch(() => {});
   localStorage.removeItem('cf-demo');
+  for (const k of ['cf-display-rev', 'cf-display-pending', 'cf-display-init', 'cf-last-cmd']) localStorage.removeItem(k);
   location.href = '/';
 }
 

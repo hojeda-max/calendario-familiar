@@ -4,18 +4,23 @@
 
 | Función | ¿Quién la controla? |
 |---|---|
-| Mostrar calendario, volver a "hoy" tras inactividad, tema claro/oscuro por horario | **La app** |
-| Pantalla completa | La app la pide (botón en Configuración → Este dispositivo); en Android instalada como app se abre a pantalla completa |
-| Seguir mostrando datos sin Internet, reconectar sola, enviar cambios pendientes | **La app** |
+| Calendario, volver a "hoy" tras inactividad, marco de fotos tras inactividad o permanente | **La app** |
+| Modo nocturno: tema oscuro, atenuar, reloj nocturno o pantalla negra, con horario del hogar o propio | **La app** |
+| Mantener la pantalla encendida mientras la app está abierta | **La app** (Screen Wake Lock: Chrome/Android y Safari 16.4+) |
+| Pantalla completa | La app la pide al primer toque (opción "Pantalla completa al tocar"); instalada como app o en Fully ya se abre así |
+| No abrir páginas externas ni el menú de mantener presionado | **La app** (opción "Modo quiosco") |
+| Seguir mostrando datos y fotos sin Internet, reconectar sola, enviar cambios pendientes | **La app** |
 | Actualizarse a una versión nueva sin intervención | **La app** (cuando nadie la usa hace 10 minutos) |
 | Recarga preventiva diaria (4 a 5 h) para liberar memoria | **La app** |
-| Abrir la app al encender la tablet | Android / **Fully Kiosk Browser** |
-| Impedir salir de la app, ocultar barras del sistema | **Fully Kiosk Browser** (modo quiosco) |
-| Encender/apagar la pantalla por horario, bajar el brillo de noche | **Fully Kiosk Browser** |
-| Despertar la pantalla con movimiento (cámara) | **Fully Kiosk Browser** (Motion Detection, versión Plus) |
-| Administración remota (recargar, captura, reiniciar) | **Fully Kiosk Browser** Plus / Fully Cloud |
+| Administración remota: estado, recargar, mostrar fotos, cambiar la configuración de pantalla | **La app** (Configuración → Usuarios y dispositivos) |
+| Brillo de día y de noche | **Fully Kiosk** (la app lo ajusta si está activa la JavaScript Interface) |
+| Apagar la pantalla de noche y encenderla con movimiento | **Fully Kiosk** Plus (la app lo pide con "Pantalla negra") |
+| Abrir la app al encender la tablet, recuperarse de un reinicio o de un cierre | Android / **Fully Kiosk** |
+| Impedir salir de la app, ocultar barras del sistema | **Fully Kiosk** (modo quiosco) |
+| Encendido/apagado programado de la pantalla por horario | **Fully Kiosk** Plus (o "Pantalla negra" de la app, que deja la pantalla negra pero encendida) |
 
-Una aplicación web no puede controlar el hardware (pantalla, brillo, encendido): eso lo hace Fully Kiosk.
+Una aplicación web no puede manejar el hardware (brillo, encendido, cámara): eso lo hace Fully Kiosk, y la app lo
+aprovecha cuando está disponible.
 
 ## Opción A: simple (sin software extra)
 
@@ -41,6 +46,23 @@ Configuración sugerida:
 - Motion Detection (Plus): despertar la pantalla al detectar movimiento.
 - Remote Administration (Plus): permite recargar la página o ver una captura desde otra computadora de la red.
 - Advanced Web Settings: **Enable Web Storage / IndexedDB** (necesario para el modo sin conexión), *Enable Service Workers*.
+- Advanced Web Settings (Plus): **Enable JavaScript Interface**. Con esto la app puede ajustar el brillo (de día y
+  de noche, en Este dispositivo → Brillo), apagar la pantalla con "Pantalla negra" y encenderla al detectar
+  movimiento, e informar batería y carga en la administración de dispositivos.
+- Si se usa "Pantalla negra" de la app con la JavaScript Interface, no hace falta programar Screen Off/On en Fully:
+  la app sigue el horario nocturno configurado.
+
+## Configurar la pantalla desde la app
+
+En la tablet (o a distancia desde el celular: Configuración → Usuarios y dispositivos → tocar la tablet):
+- **Modo de pantalla**: "Fotos cuando nadie la usa" (10 minutos) es el que trae la tablet al vincularse.
+  "Marco de fotos permanente" muestra fotos casi siempre. "Calendario permanente" nunca pasa a fotos.
+- **De noche**: "Reloj nocturno" (por defecto en la tablet), "Pantalla negra", "Oscuro y atenuado" o "Tema oscuro".
+  Horario del hogar (07:00 a 23:00) o uno propio de la tablet.
+- **Pantalla dedicada**: mantener encendida (activado en la tablet), pantalla completa al tocar, modo quiosco
+  (activado en la tablet), ocultar el puntero.
+- Las fotos se suben desde el celular o la computadora (Fotos → Subir fotos). La tablet guarda hasta 150 fotos del
+  marco para mostrarlas aunque se corte Internet.
 
 ## Vincular la tablet (sin guardar contraseñas)
 

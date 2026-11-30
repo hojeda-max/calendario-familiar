@@ -35,7 +35,24 @@ export const settingsSchema = z.object({
       tasks: z.boolean().default(true),
     })
     .default({ countdowns: true, holidays: true, meals: true, tasks: true }),
+  // Marco de fotos (etapa 3): valores del hogar. Cada dispositivo elige si lo usa y cuándo.
+  frame: z
+    .object({
+      intervalSec: z.number().int().min(5).max(3600).default(20),
+      order: z.enum(['random', 'newest', 'oldest']).default('random'),
+      transition: z.enum(['fade', 'zoom', 'none']).default('zoom'),
+      fit: z.enum(['cover', 'contain']).default('cover'),
+      showClock: z.boolean().default(true),
+      showWeather: z.boolean().default(true),
+      showCaption: z.boolean().default(true),
+      showNextEvent: z.boolean().default(true),
+      albums: z.array(z.string().max(64)).max(100).default([]),
+    })
+    .default(defaultFrame()),
 });
+function defaultFrame() {
+  return { intervalSec: 20, order: 'random' as const, transition: 'zoom' as const, fit: 'cover' as const, showClock: true, showWeather: true, showCaption: true, showNextEvent: true, albums: [] as string[] };
+}
 export type Settings = z.infer<typeof settingsSchema>;
 
 export const defaultSettings: Settings = {
@@ -48,6 +65,7 @@ export const defaultSettings: Settings = {
   modules: { tasks: true, shopping: true, meals: true, special: true, routines: true, photos: true },
   showWeather: true,
   widgets: { countdowns: true, holidays: true, meals: true, tasks: true },
+  frame: defaultFrame(),
 };
 
 let cache: Settings | null = null;
@@ -61,6 +79,7 @@ export async function getSettings(): Promise<Settings> {
     ...stored,
     modules: { ...defaultSettings.modules, ...(stored.modules ?? {}) },
     widgets: { ...defaultSettings.widgets, ...(stored.widgets ?? {}) },
+    frame: { ...defaultSettings.frame, ...(stored.frame ?? {}) },
   };
   cache = settingsSchema.parse(merged);
   return cache;
@@ -74,6 +93,7 @@ export async function saveSettings(s: unknown) {
     ...inp,
     modules: { ...cur.modules, ...(inp.modules ?? {}) },
     widgets: { ...cur.widgets, ...(inp.widgets ?? {}) },
+    frame: { ...cur.frame, ...(inp.frame ?? {}) },
   });
   await q(`INSERT INTO settings (id, data) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`, [parsed]);
   cache = parsed;

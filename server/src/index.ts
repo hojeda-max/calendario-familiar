@@ -11,6 +11,9 @@ import { authHook, authRoutes } from './auth.js';
 import { apiRoutes } from './api.js';
 import { eventRoutes } from './events.js';
 import { orgRoutes } from './org.js';
+import { photoRoutes } from './photos.js';
+import { deviceRoutes } from './devices.js';
+import { bucketConfigured, checkStorage } from './storage.js';
 import { startScheduler } from './sync.js';
 import { installErrorHandler } from './errors.js';
 
@@ -31,11 +34,11 @@ app.addHook('onSend', async (req, reply, payload) => {
   reply.header('x-frame-options', 'DENY');
   reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
   if (config.isProd) reply.header('strict-transport-security', 'max-age=31536000');
-  if (req.url.startsWith('/api/')) reply.header('cache-control', 'no-store');
+  if (req.url.startsWith('/api/') && !reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
   else if (!req.url.startsWith('/assets/')) {
     reply.header(
       'content-security-policy',
-      "default-src 'self'; img-src 'self' data: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'self'",
+      "default-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'self'",
     );
   }
   return payload;
@@ -46,6 +49,8 @@ await authRoutes(app);
 await apiRoutes(app);
 await eventRoutes(app);
 await orgRoutes(app);
+await photoRoutes(app);
+await deviceRoutes(app);
 
 // Frontend compilado (web/dist).
 const here = dirname(fileURLToPath(import.meta.url));
@@ -70,6 +75,7 @@ await seed();
 await app.listen({ port: config.port, host: '0.0.0.0' });
 console.log(`Calendario familiar escuchando en ${config.port} · Google ${googleConfigured() ? 'configurado' : 'SIN configurar'}`);
 if (googleConfigured()) startScheduler();
+checkStorage().then(() => console.log(`Fotos: ${bucketConfigured() ? 'bucket' : 'base de datos'}`));
 
 const shutdown = async () => {
   await app.close();

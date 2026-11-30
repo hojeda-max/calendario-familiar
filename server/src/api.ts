@@ -1,12 +1,15 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { googleConfigured } from './config.js';
-import { bumpVersion, getOrgVersion, getVersion, q } from './db.js';
+import { bumpVersion, getOrgVersion, getPhotoVersion, getVersion, q } from './db.js';
 import { exportOrg } from './org.js';
 import { clearSessionCache, requireAdmin, requireAuth } from './auth.js';
 import { getSettings, saveSettings } from './settings.js';
 import { discoverCalendars, lastSyncAll, syncAll, syncCalendar } from './sync.js';
 import { getWeather } from './weather.js';
+import { deviceStatus } from './devices.js';
+import { exportPhotos } from './photos.js';
+import { bucketConfigured, storageCheck } from './storage.js';
 
 const COLORS = ['blue', 'pink', 'yellow', 'green', 'purple', 'orange', 'teal', 'red', 'gray'] as const;
 
@@ -24,7 +27,7 @@ export async function apiRoutes(app: FastifyInstance) {
   });
 
   app.get('/api/bootstrap', { preHandler: requireAuth }, async (req) => {
-    const [settings, members, calendars, accounts, version, orgVersion] = await Promise.all([
+    const [settings, members, calendars, accounts, version, orgVersion, device] = await Promise.all([
       getSettings(),
       q('SELECT id, name, color, avatar, sort FROM members ORDER BY sort, id'),
       q(`SELECT c.id, c.summary, c.google_color, c.access_role, c.is_primary, c.enabled, c.member_id, c.only_color, c.last_synced_at, c.last_error, a.email AS account_email
@@ -33,9 +36,11 @@ export async function apiRoutes(app: FastifyInstance) {
       q(`SELECT id, email, status, last_error FROM google_accounts ORDER BY id`),
       getVersion(),
       getOrgVersion(),
+      q('SELECT display, display_rev FROM sessions WHERE id = $1', [req.principal!.sessionId]),
     ]);
     return {
       principal: req.principal,
+      device: { display: device.rows[0]?.display ?? null, rev: device.rows[0]?.display_rev ?? 0 },
       settings,
       members: members.rows,
       calendars: calendars.rows,
@@ -43,11 +48,12 @@ export async function apiRoutes(app: FastifyInstance) {
       version,
       orgVersion,
       googleConfigured: googleConfigured(),
+      photoStorage: bucketConfigured() ? 'bucket' : 'database',
     };
   });
 
   // Consulta liviana que los dispositivos hacen seguido para saber si hay cambios.
-  app.get('/api/status', { preHandler: requireAuth }, async () => {
+  app.get('/api/status', { preHandler: requireAuth }, async (req) => {
     const { rows } = await q(
       `SELECT max(c.last_synced_at) AS last_synced_at, count(*) FILTER (WHERE c.last_error IS NOT NULL) AS errors,
               (SELECT count(*) FROM google_accounts WHERE status <> 'ok') AS reauth
@@ -56,6 +62,8 @@ export async function apiRoutes(app: FastifyInstance) {
     return {
       version: await getVersion(),
       orgVersion: await getOrgVersion(),
+      photoVersion: await getPhotoVersion(),
+      ...(await deviceStatus(req.principal!.sessionId)),
       lastSyncedAt: rows[0].last_synced_at,
       calendarErrors: Number(rows[0].errors),
       accountsNeedingReauth: Number(rows[0].reauth),
@@ -182,7 +190,7 @@ export async function apiRoutes(app: FastifyInstance) {
 
   app.get('/api/devices', { preHandler: requireAdmin }, async (req) => {
     const { rows } = await q(
-      `SELECT s.id, s.kind, s.name, s.user_agent, s.created_at, s.last_seen_at, u.email
+      `SELECT s.id, s.kind, s.name, s.user_agent, s.created_at, s.last_seen_at, u.email, s.display, s.status, s.status_at, s.command
          FROM sessions s LEFT JOIN users u ON u.id = s.user_id
         WHERE s.revoked_at IS NULL AND s.expires_at > now() ORDER BY s.last_seen_at DESC`,
     );
@@ -197,16 +205,17 @@ export async function apiRoutes(app: FastifyInstance) {
 
   // Respaldo de los datos propios: configuración, tareas, compras, menú y fechas (los eventos viven en Google Calendar).
   app.get('/api/export', { preHandler: requireAdmin }, async (_req, reply) => {
-    const [settings, members, calendars, users, org] = await Promise.all([
+    const [settings, members, calendars, users, org, photos] = await Promise.all([
       getSettings(),
       q('SELECT * FROM members ORDER BY id'),
       q('SELECT c.google_id, c.summary, c.enabled, c.member_id, a.email AS account FROM calendars c JOIN google_accounts a ON a.id = c.account_id'),
       q('SELECT email, role FROM users'),
       exportOrg(),
+      exportPhotos(),
     ]);
     reply.header('content-disposition', `attachment; filename="calendario-familiar-respaldo-${new Date().toISOString().slice(0, 10)}.json"`);
-    return { exportedAt: new Date().toISOString(), settings, members: members.rows, calendars: calendars.rows, users: users.rows, ...org };
+    return { exportedAt: new Date().toISOString(), settings, members: members.rows, calendars: calendars.rows, users: users.rows, ...org, ...photos };
   });
 
-  app.get('/api/health', async () => ({ ok: true, lastSync: lastSyncAll?.at ?? null }));
+  app.get('/api/health', async () => ({ ok: true, lastSync: lastSyncAll?.at ?? null, photos: `${bucketConfigured() ? 'bucket' : 'db'}:${storageCheck}` }));
 }
