@@ -15,9 +15,14 @@ export function demoBootstrap(): Bootstrap {
       syncIntervalSec: 120,
       dayStart: '07:00',
       nightStart: '23:00',
-      modules: { tasks: true, shopping: true, meals: true, special: true, routines: true, photos: true },
+      modules: { tasks: true, shopping: true, meals: true, special: true, routines: true, photos: true, assistant: true },
       showWeather: true,
-      widgets: { countdowns: true, holidays: true, meals: true, tasks: true },
+      widgets: { countdowns: true, holidays: true, meals: true, tasks: true, routines: true, summary: true },
+      stars: { weeklyGoals: { '3': 30 }, goalBonus: 5, speak: true },
+      automations: {
+        routinePrompt: true, morningTime: '07:30', nightTime: '20:00', dailySummary: true, summaryTime: '07:15', summarySpeak: false,
+        shoppingFromMenu: false, shoppingDay: 7, shoppingTime: '18:00', birthdayTasks: true, birthdayDays: 7, overlapWarning: true,
+      },
       frame: { intervalSec: 12, order: 'random', transition: 'zoom', fit: 'cover', showClock: true, showWeather: true, showCaption: true, showNextEvent: true, albums: [] },
     },
     members: [

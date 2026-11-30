@@ -10,7 +10,7 @@ export const usePhotos = (enabled = true) => useOrg<PhotosData>(PHOTOS_KEY, PHOT
 export const photoUrl = (p: Photo, v: 'full' | 'thumb') => p.demoSrc ?? `/api/photos/${p.id}/${v}`;
 
 /** Reduce la imagen: lado mayor `max` px, JPEG. Respeta la orientación de la foto (EXIF). */
-async function shrink(file: Blob, max: number, quality: number): Promise<{ blob: Blob; width: number; height: number }> {
+export async function shrink(file: Blob, max: number, quality: number): Promise<{ blob: Blob; width: number; height: number }> {
   let bmp: ImageBitmap | HTMLImageElement;
   try {
     bmp = await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions);

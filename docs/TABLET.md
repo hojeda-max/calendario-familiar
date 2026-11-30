@@ -71,6 +71,17 @@ En la tablet (o a distancia desde el celular: Configuración → Usuarios y disp
 3. La tablet queda con sesión permanente de "dispositivo del hogar": ve y crea eventos, pero **no** accede a la
    configuración, a las cuentas de Google ni a los usuarios. Se puede revocar desde la misma pantalla.
 
+## Rutinas, voz y automatizaciones (etapa 4)
+
+- La tablet lee en voz alta los pasos de las rutinas y el resumen del día con la voz en español del sistema. Si no
+  se escucha, instalá o activá "Servicios de voz de Google" (Ajustes → Texto a voz) y subí el volumen multimedia.
+  En Fully Kiosk, dejá activado "Enable Text To Speech"/"Autoplay audio".
+- El **dictado** ("Agendar con una frase" → micrófono) usa el reconocimiento del navegador: funciona en Chrome y en
+  Safari; en el WebView de Fully Kiosk puede no estar disponible (en ese caso se escribe la frase o se dicta desde
+  el celular).
+- A la hora de la rutina de la mañana o de la noche, si falta completarla, la tablet se despierta y abre Rutinas
+  sola. Los horarios se cambian en Configuración → Rutinas y asistente.
+
 ## Recomendaciones de hardware
 
 - Tablet de 10" o más, 1280×800 como mínimo (ideal 1920×1200), Android 10+, Chrome actualizado.

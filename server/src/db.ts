@@ -251,6 +251,66 @@ const migrations: string[] = [
   ALTER TABLE sessions ADD COLUMN command jsonb;
   INSERT INTO meta VALUES ('photo_version', '1');
   `,
+  // 5: etapa 4 (rutinas, estrellas, recompensas y automatizaciones).
+  `
+  CREATE TABLE routines (
+    id text PRIMARY KEY,
+    member_id int REFERENCES members(id) ON DELETE CASCADE,
+    title text NOT NULL,
+    icon text,
+    period text NOT NULL DEFAULT 'morning' CHECK (period IN ('morning','afternoon','night','any')),
+    days smallint[] NOT NULL DEFAULT '{1,2,3,4,5,6,7}',
+    bonus smallint NOT NULL DEFAULT 1,
+    sort int NOT NULL DEFAULT 0,
+    active boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE routine_steps (
+    id text PRIMARY KEY,
+    routine_id text NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
+    title text NOT NULL,
+    icon text,
+    stars smallint NOT NULL DEFAULT 1,
+    sort int NOT NULL DEFAULT 0
+  );
+  CREATE INDEX routine_steps_routine ON routine_steps (routine_id, sort);
+  CREATE TABLE routine_checks (
+    step_id text NOT NULL REFERENCES routine_steps(id) ON DELETE CASCADE,
+    day date NOT NULL,
+    routine_id text NOT NULL,
+    done_at timestamptz NOT NULL DEFAULT now(),
+    done_by text,
+    PRIMARY KEY (step_id, day)
+  );
+  CREATE INDEX routine_checks_day ON routine_checks (day);
+  -- Movimientos de estrellas: ganadas (pasos, rutinas, tareas, objetivo semanal, a mano) y canjeadas.
+  -- "ref" identifica el origen para no duplicar (reintentos sin conexión) y poder deshacer.
+  CREATE TABLE star_log (
+    id bigserial PRIMARY KEY,
+    member_id int NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    delta int NOT NULL,
+    reason text NOT NULL,
+    icon text,
+    source text NOT NULL,
+    ref text UNIQUE,
+    day date NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    created_by text
+  );
+  CREATE INDEX star_log_member ON star_log (member_id, created_at DESC);
+  CREATE TABLE rewards (
+    id text PRIMARY KEY,
+    member_id int REFERENCES members(id) ON DELETE CASCADE,
+    title text NOT NULL,
+    icon text,
+    cost int NOT NULL CHECK (cost > 0),
+    sort int NOT NULL DEFAULT 0,
+    active boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  ALTER TABLE tasks ADD COLUMN stars smallint NOT NULL DEFAULT 0;
+  ALTER TABLE task_log ADD COLUMN stars smallint NOT NULL DEFAULT 0;
+  `,
 ];
 
 export async function migrate() {

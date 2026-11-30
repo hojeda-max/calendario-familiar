@@ -201,8 +201,13 @@ export async function init() {
 /** Completa valores nuevos que una caché guardada por una versión anterior puede no tener. */
 function normalizeBoot(boot: Bootstrap): Bootstrap {
   const st = boot.settings as Partial<Bootstrap['settings']> & Bootstrap['settings'];
-  const defaultsM = { tasks: true, shopping: true, meals: true, special: true, routines: true, photos: true };
-  const defaultsW = { countdowns: true, holidays: true, meals: true, tasks: true };
+  const defaultsM = { tasks: true, shopping: true, meals: true, special: true, routines: true, photos: true, assistant: true };
+  const defaultsW = { countdowns: true, holidays: true, meals: true, tasks: true, routines: true, summary: true };
+  const defaultsS = { weeklyGoals: {}, goalBonus: 5, speak: true };
+  const defaultsA = {
+    routinePrompt: true, morningTime: '07:30', nightTime: '20:00', dailySummary: true, summaryTime: '07:15', summarySpeak: false,
+    shoppingFromMenu: false, shoppingDay: 7, shoppingTime: '18:00', birthdayTasks: true, birthdayDays: 7, overlapWarning: true,
+  };
   const defaultsF = { intervalSec: 20, order: 'random', transition: 'zoom', fit: 'cover', showClock: true, showWeather: true, showCaption: true, showNextEvent: true, albums: [] };
   return {
     ...boot,
@@ -211,6 +216,8 @@ function normalizeBoot(boot: Bootstrap): Bootstrap {
       modules: Object.assign(defaultsM, st.modules),
       widgets: Object.assign(defaultsW, st.widgets ?? {}),
       frame: Object.assign(defaultsF, st.frame ?? {}) as Bootstrap['settings']['frame'],
+      stars: Object.assign(defaultsS, st.stars ?? {}),
+      automations: Object.assign(defaultsA, st.automations ?? {}),
     },
   };
 }

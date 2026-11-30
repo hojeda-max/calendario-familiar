@@ -9,7 +9,7 @@ Diseño propio, inspirado en las pantallas familiares tipo "Skylight", con **Goo
 
 ## Estado
 
-**Etapa 1 (calendario funcional) y Etapa 2 (tareas, compras, menú semanal, clima, fechas especiales y cuentas regresivas): implementadas.** Ver [docs/BITACORA.md](docs/BITACORA.md) para funcionalidades, pendientes y decisiones.
+**Etapas 1 a 4 implementadas**: calendario, tareas, compras, menú, clima, fechas especiales, fotos y marco digital, rutinas infantiles con estrellas y premios, asistente familiar (agendar con una frase o una captura, resumen del día, superposiciones, sugerencias) y automatizaciones. Ver [docs/BITACORA.md](docs/BITACORA.md) para funcionalidades, pendientes y decisiones.
 
 | Documento | Contenido |
 |---|---|
@@ -45,6 +45,8 @@ PostgreSQL (configuración, integrantes, sesiones, caché de eventos)
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Cliente OAuth de Google (ver docs/GOOGLE.md) |
 | `ENCRYPTION_KEY` | Frase larga aleatoria para cifrar los tokens de Google en la base |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` | Bucket privado para las fotos (en Railway: referencias a las variables del bucket). Sin ellas, las fotos se guardan en PostgreSQL. `S3_URL_STYLE=path` si el proveedor no usa subdominios |
+| `ANTHROPIC_API_KEY` | Opcional. Clave de la API de Claude (console.anthropic.com → API Keys, empieza con `sk-ant-api…`) para leer capturas, invitaciones y textos largos e ideas de comidas. Sin ella, todo lo demás funciona (las frases se interpretan gratis en el navegador). Nunca se registra en los logs |
+| `AI_DAILY_LIMIT` | Opcional. Máximo de consultas a la IA por día (200 por defecto) |
 | `ADMIN_EMAILS` | Correos que entran como administradores la primera vez (separados por coma) |
 | `NODE_ENV` | `production` |
 
@@ -63,11 +65,13 @@ Sin credenciales de Google se puede probar la interfaz con **"Ver demostración"
 
 ```bash
 cd server
-npm test                          # 28 pruebas: Google Calendar simulado, etapa 2 y etapa 3 (S3 simulado)
+npm test                          # 37 pruebas: Google simulado, etapas 2, 3 (S3 simulado) y 4 (IA simulada)
 cd ../web && npm run build && cd ../server
 npx tsx test/e2e-browser.ts       # prueba en Chromium real: crear/editar/eliminar, sin conexión, cola pendiente
 npx tsx test/e2e-org.ts           # etapa 2 en Chromium: tablet + celular, sincronización y sin conexión
 npx tsx test/e2e-stage3.ts        # etapa 3 en Chromium: fotos, marco, noche, administración remota, sin conexión
+npx tsx test/e2e-stage4.ts        # etapa 4 en Chromium: rutinas en la tablet, premios, frase y captura → Google, asistente
+cd ../web && ../server/node_modules/.bin/tsx --test test/nlp.test.ts   # 21 frases en español
 ```
 
 Las pruebas usan un servidor simulado de Google (`server/test/mock-google.ts`) que reproduce syncToken incremental,

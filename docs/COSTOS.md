@@ -7,6 +7,7 @@
 | Google Calendar API | muy por debajo de la cuota gratuita | 0 |
 | Open-Meteo (clima) | 1 consulta cada 20 min, compartida por todos los dispositivos | 0 (uso no comercial) |
 | Railway Bucket (fotos, etapa 3) | ~0,6 MB por foto (pantalla + miniatura): 500 fotos ≈ 0,3 GB | 0,015 USD/GB-mes → **< 0,01 USD/mes** |
+| Claude Haiku (IA, etapa 4, opcional) | capturas, invitaciones e ideas de comidas; tope 200 consultas/día | ~0,20 USD/mes con uso familiar normal |
 | Dominio propio (opcional) | — | ~10–15 USD/año |
 
 **Total estimado: 2 a 5 USD por mes**, que en el plan Hobby de Railway (5 USD/mes con 5 USD de consumo incluido)
@@ -21,4 +22,8 @@ Notas:
   (~3 GB) serían ~0,05 USD/mes. El resto de la etapa (marco, modo nocturno, dispositivos) no agrega costos.
 - Fully Kiosk Browser Plus (opcional, para brillo, apagado de pantalla y movimiento): pago único de ~7–10 USD por
   dispositivo. Se consultará antes de comprarla.
-- Las funciones de IA (etapa 4) se diseñarán para no generar costos recurrentes innecesarios.
+- Etapa 4: rutinas, estrellas, premios, interpretación de frases, dictado, resumen, superposiciones y
+  automatizaciones son **gratis** (corren en el navegador o en el mismo servidor). Solo la IA de Claude Haiku
+  (aprobada por la familia el 30/11) tiene costo por uso: cada consulta cuesta fracciones de centavo; con unas pocas
+  por día son ~0,20 USD/mes. El tope de 200 consultas diarias (`AI_DAILY_LIMIT`) evita sorpresas. Sin la clave, la
+  app funciona igual sin esos botones.

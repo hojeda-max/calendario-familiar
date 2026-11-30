@@ -135,3 +135,27 @@ Fully Kiosk con su "JavaScript Interface" (Plus); la app los usa si los detecta 
 ### 2026-11-30 · Google Photos descartado para la carga automática
 Desde 2025 la Library API solo da acceso a lo que creó la propia app; para elegir fotos de la biblioteca hay que usar
 el Picker API cada vez. No sirve para un marco que se actualice solo. Fotos propias subidas a la app.
+
+### 2026-11-30 · Frases interpretadas en el navegador; la IA solo como complemento
+"Mañana Magnolia tiene pediatra a las 16:30" se interpreta con un analizador propio en español (sin costo, sin
+conexión, instantáneo). La IA se usa solo para lo que un analizador no puede: imágenes, correos y textos largos, e
+ideas de comidas. Siempre se muestra un borrador para confirmar antes de agendar.
+
+### 2026-11-30 · Claude Haiku con tope diario (aprobado por la familia)
+Modelo `claude-haiku-5-5` con salida estructurada (esquema), desde el servidor (la clave nunca llega al navegador ni
+a los logs). Tope de 200 consultas por día (`AI_DAILY_LIMIT`). Al arrancar se verifica la clave con una consulta
+gratuita (datos del modelo); si no es válida, la app oculta los botones de IA y Configuración lo avisa.
+
+### 2026-11-30 · Estrellas como libro de movimientos
+Cada estrella es una fila en `star_log` con una referencia única (paso + día, rutina + día, tarea completada, canje,
+objetivo de la semana). Así un reintento sin conexión no suma dos veces, desmarcar o reabrir quita exactamente lo
+que sumó, el saldo es una suma y el historial permite deshacer.
+
+### 2026-11-30 · Automatizaciones: las de pantalla en la tablet, las de datos en el servidor
+Abrir Rutinas o mostrar el resumen solo tiene sentido en la pantalla del hogar (dispositivos vinculados), así que lo
+decide la tablet con su reloj. Súper desde el menú y regalos de cumpleaños corren en el servidor cada minuto, con
+una marca en `meta` para que cada una pase una sola vez.
+
+### 2026-11-30 · Micrófono permitido solo para la propia app
+`Permissions-Policy: microphone=(self)` para el dictado con el reconocimiento de voz del navegador (gratis). Cámara y
+ubicación siguen bloqueadas.

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, SlidersHorizontal, CalendarSearch } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, SlidersHorizontal, CalendarSearch, WandSparkles } from 'lucide-react';
+import { QuickAdd } from '../components/QuickAdd';
 import { loadRange, useStore } from '../lib/store';
 import { getPrefs, setPrefs, usePrefs, type ViewName } from '../lib/prefs';
 import { useViewEvents } from '../lib/viewmodel';
@@ -117,6 +118,7 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
 
   const [detail, setDetail] = useState<ViewEvent | null>(null);
   const [form, setForm] = useState<FormTarget | null>(null);
+  const [quick, setQuick] = useState(false);
   const [filters, setFilters] = useState(false);
 
   // Si cambió el día (medianoche) y se estaba mirando "hoy", avanzar solo.
@@ -254,6 +256,14 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
           <SlidersHorizontal size={24} />
           {filterCount > 0 && <span className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-accent text-xs font-bold text-accent-ink">{filterCount}</span>}
         </button>
+        <button
+          onClick={() => setQuick(true)}
+          className="hidden h-14 w-14 place-items-center rounded-2xl bg-accent-soft text-accent shadow-soft active:scale-95 sm:grid short:h-11 short:w-11"
+          aria-label="Agendar con una frase"
+          title="Agendar con una frase (escribir o dictar)"
+        >
+          <WandSparkles size={26} />
+        </button>
         <span className="hidden sm:block">
           <Button kind="primary" className="h-14 short:h-11" onClick={() => setForm({ ev: null, scope: 'single', date: defaultDate })}>
             <Plus size={24} /> Evento
@@ -302,7 +312,14 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
         {boot.calendars.filter((c) => c.enabled).length === 0 && <EmptyCalendarsHint />}
       </div>
 
-      {/* Botón flotante en celular */}
+      {/* Botones flotantes en celular */}
+      <button
+        onClick={() => setQuick(true)}
+        className="fixed bottom-44 right-6 z-30 grid h-14 w-14 place-items-center rounded-full bg-surface text-accent shadow-xl active:scale-95 sm:hidden"
+        aria-label="Agendar con una frase"
+      >
+        <WandSparkles size={26} />
+      </button>
       <button
         onClick={() => setForm({ ev: null, scope: 'single', date: defaultDate })}
         className="fixed bottom-24 right-5 z-30 grid h-16 w-16 place-items-center rounded-full bg-accent text-accent-ink shadow-xl active:scale-95 sm:hidden"
@@ -320,6 +337,14 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
         }}
       />
       <EventForm target={form} onClose={() => setForm(null)} today={today} />
+      <QuickAdd
+        open={quick}
+        onClose={() => setQuick(false)}
+        onAdjust={(draft) => {
+          setQuick(false);
+          setForm({ ev: null, scope: 'single', draft });
+        }}
+      />
       <SpecialForm item={editSpecial} onClose={() => setEditSpecial(null)} members={boot.members} today={today} />
       <FilterSheet open={filters} onClose={() => setFilters(false)} />
     </div>

@@ -129,5 +129,47 @@
   Google Fotos" más adelante.
 - Video corto en el marco (más memoria y datos; no se priorizó).
 
-## Etapa 4 · Rutinas e IA (planificada)
-Rutinas infantiles con estrellas y recompensas; creación de eventos con lenguaje natural ("Mañana Magnolia tiene pediatra a las 16:30") que prepara un borrador para confirmar.
+## Etapa 4 · Rutinas e inteligencia artificial (30/11/2026)
+
+### Implementado
+- **Rutinas para Magnolia** (pantalla Rutinas): mañana, tarde, noche o "todo el día", por día de la semana. Pasos con
+  emoji grande y texto corto, pensados para quien todavía no lee: se tocan para marcarlos, la tablet los dice en voz
+  alta (opcional), vuela una estrella y al completar la rutina hay celebración con confeti y bonus. Desmarcar pide
+  un segundo toque (un toque sin querer no le quita estrellas). Plantillas listas (mañana de semana, de fin de
+  semana, tarde y noche) y editor con íconos, días, orden de pasos y estrellas por paso.
+- **Estrellas, objetivo semanal y premios**: cada paso, rutina completa y tarea con estrellas suma; objetivo semanal
+  por integrante con premio extra; premios canjeables (helado, elegir la peli…) con confirmación; historial con
+  deshacer. Los adultos dan o quitan estrellas a mano; la tablet puede marcar y canjear, pero no editar.
+- **Tareas con estrellas**: al crear una tarea para un integrante se eligen 0–5 estrellas; completarla las suma y
+  reabrirla las quita.
+- **Agendar con una frase** (botón ✨ en el calendario y en el Asistente): se escribe o se dicta "Mañana Magnolia
+  tiene pediatra a las 16:30" y aparece un **borrador para confirmar** (título, fecha y hora, integrante, aviso de
+  superposición) con "Agendar" o "Ajustar detalles". La interpretación corre **gratis en el dispositivo** (fechas
+  relativas, días de la semana, rangos, "a las 4 de la tarde", "todos los martes", recordatorios, lugar).
+- **Con IA (Claude Haiku, opcional)**: leer una **foto o captura** (invitación, nota del colegio, WhatsApp) o un
+  correo pegado y proponer los eventos; ideas de comidas nuevas según la estación y lo que la familia ya come.
+- **Asistente**: resumen de hoy o mañana (eventos, tareas, comidas, cumpleaños, clima) que se puede escuchar;
+  superposiciones de las próximas dos semanas; sugerencias (completar el menú con comidas guardadas, agregar
+  ingredientes faltantes al súper, tareas atrasadas, ideas de comidas).
+- **Automatizaciones** (Configuración → Rutinas y asistente):
+  - En la tablet: a la hora de la rutina de la mañana/noche, si no está completa, se abre Rutinas con Magnolia y lo
+    anuncia; a la hora del resumen se muestra el resumen del día (y opcionalmente se lee).
+  - En el servidor: el día y la hora elegidos, los ingredientes del menú de la semana siguiente pasan a la lista
+    del súper (sin duplicar); X días antes de un cumpleaños se crea la tarea "Regalo para …". Cada una corre una
+    sola vez aunque el servidor se reinicie.
+- Inicio: chips de "Resumen del día" y del progreso de las rutinas del momento con las estrellas.
+
+### Verificado
+- 9 pruebas nuevas del servidor (`test/stage4.test.ts`): rutinas, reintentos sin duplicar, bonus, objetivo semanal
+  que se da y se quita, tareas con estrellas, canje con y sin saldo, deshacer, permisos de la tablet, configuración
+  compatible con versiones anteriores, automatizaciones del servidor, IA contra un servidor de Anthropic simulado
+  (texto, imagen, tope diario, clave que nunca aparece en los logs) y sin clave (501, la app sigue funcionando).
+  Las 28 anteriores siguen pasando. 21 pruebas del intérprete de frases.
+- Prueba en Chromium (`test/e2e-stage4.ts`) con iPad, tablet vinculada y iPhone: rutina desde plantilla, 5 pasos
+  tocados en la tablet, celebración, canje, frase → borrador → Google Calendar del integrante, captura → IA →
+  evento con lugar, asistente y apertura automática de Rutinas a la hora indicada. Capturas en la carpeta etapa4.
+
+### Pendiente / ideas
+- El dictado por voz depende del navegador: funciona en Chrome (Android y computadora) y Safari; en el WebView de
+  Fully Kiosk puede no estar disponible (se escribe la frase).
+- Leer invitaciones directamente desde Gmail (requeriría otro permiso de Google; hoy se pega el texto o una captura).

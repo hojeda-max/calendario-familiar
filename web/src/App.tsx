@@ -14,6 +14,9 @@ import { ShoppingScreen } from './screens/ShoppingScreen';
 import { MealsScreen } from './screens/MealsScreen';
 import { SpecialScreen } from './screens/SpecialScreen';
 import { PhotosScreen } from './screens/PhotosScreen';
+import { RoutinesScreen } from './screens/RoutinesScreen';
+import { AssistantScreen } from './screens/AssistantScreen';
+import { Automations } from './components/Automations';
 import { DisplayLayer } from './components/Ambient';
 import { isNightAt } from './lib/display';
 
@@ -56,11 +59,14 @@ export default function App() {
   else if (path.startsWith('/menu')) content = <MealsScreen />;
   else if (path.startsWith('/fechas')) content = <SpecialScreen />;
   else if (path.startsWith('/fotos')) content = <PhotosScreen />;
+  else if (path.startsWith('/rutinas')) content = <RoutinesScreen />;
+  else if (path.startsWith('/asistente')) content = <AssistantScreen />;
   else content = <ComingSoon path={path} />;
   return (
     <>
       <Shell>{content}</Shell>
       <DisplayLayer />
+      <Automations />
       <Toasts />
     </>
   );

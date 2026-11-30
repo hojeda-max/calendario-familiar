@@ -218,6 +218,8 @@ export interface FormTarget {
   date?: string;
   startMin?: number;
   memberId?: number;
+  /** Borrador ya completado (por ejemplo, desde una frase o una captura). */
+  draft?: Partial<EventInput>;
 }
 
 function TimeSelect({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
@@ -295,6 +297,7 @@ function EventFormInner({ target, onClose, today }: { target: FormTarget; onClos
       description: '',
       recurrence: 'none',
       reminder: 'default',
+      ...(target.draft ?? {}),
     } as EventInput;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

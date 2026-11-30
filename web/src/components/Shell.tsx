@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { CalendarDays, CheckSquare, Home, Image, Settings, ShoppingCart, Sparkles, UtensilsCrossed, RefreshCw, WifiOff, AlertTriangle, CloudUpload, PartyPopper, Ellipsis } from 'lucide-react';
+import { CalendarDays, CheckSquare, Home, Image, Settings, ShoppingCart, Sparkles, UtensilsCrossed, RefreshCw, WifiOff, AlertTriangle, CloudUpload, PartyPopper, Ellipsis, WandSparkles } from 'lucide-react';
 import { navigate, usePath } from '../lib/router';
 import { forceSync, useStore } from '../lib/store';
 import { useMedia, useMinute } from '../lib/hooks';
@@ -17,6 +17,7 @@ export const NAV = [
   { path: '/fechas', label: 'Fechas', Icon: PartyPopper, module: 'special' },
   { path: '/rutinas', label: 'Rutinas', Icon: Sparkles, module: 'routines' },
   { path: '/fotos', label: 'Fotos', Icon: Image, module: 'photos' },
+  { path: '/asistente', label: 'Asistente', Icon: WandSparkles, module: 'assistant' },
 ] as const;
 
 function useNav() {

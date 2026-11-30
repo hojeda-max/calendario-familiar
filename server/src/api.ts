@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { googleConfigured } from './config.js';
 import { bumpVersion, getOrgVersion, getPhotoVersion, getVersion, q } from './db.js';
 import { exportOrg } from './org.js';
+import { exportRoutines } from './routines.js';
+import { aiConfigured, aiKeyStatus } from './ai.js';
 import { clearSessionCache, requireAdmin, requireAuth } from './auth.js';
 import { getSettings, saveSettings } from './settings.js';
 import { discoverCalendars, lastSyncAll, syncAll, syncCalendar } from './sync.js';
@@ -48,6 +50,8 @@ export async function apiRoutes(app: FastifyInstance) {
       version,
       orgVersion,
       googleConfigured: googleConfigured(),
+      ai: aiConfigured() && aiKeyStatus !== 'invalid',
+      aiStatus: aiKeyStatus,
       photoStorage: bucketConfigured() ? 'bucket' : 'database',
     };
   });
@@ -205,16 +209,17 @@ export async function apiRoutes(app: FastifyInstance) {
 
   // Respaldo de los datos propios: configuración, tareas, compras, menú y fechas (los eventos viven en Google Calendar).
   app.get('/api/export', { preHandler: requireAdmin }, async (_req, reply) => {
-    const [settings, members, calendars, users, org, photos] = await Promise.all([
+    const [settings, members, calendars, users, org, photos, routines] = await Promise.all([
       getSettings(),
       q('SELECT * FROM members ORDER BY id'),
       q('SELECT c.google_id, c.summary, c.enabled, c.member_id, a.email AS account FROM calendars c JOIN google_accounts a ON a.id = c.account_id'),
       q('SELECT email, role FROM users'),
       exportOrg(),
       exportPhotos(),
+      exportRoutines(),
     ]);
     reply.header('content-disposition', `attachment; filename="calendario-familiar-respaldo-${new Date().toISOString().slice(0, 10)}.json"`);
-    return { exportedAt: new Date().toISOString(), settings, members: members.rows, calendars: calendars.rows, users: users.rows, ...org, ...photos };
+    return { exportedAt: new Date().toISOString(), settings, members: members.rows, calendars: calendars.rows, users: users.rows, ...org, ...photos, ...routines };
   });
 
   app.get('/api/health', async () => ({ ok: true, lastSync: lastSyncAll?.at ?? null, photos: `${bucketConfigured() ? 'bucket' : 'db'}:${storageCheck}` }));

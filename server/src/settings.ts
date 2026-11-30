@@ -24,6 +24,7 @@ export const settingsSchema = z.object({
     special: z.boolean().default(true),
     routines: z.boolean().default(true),
     photos: z.boolean().default(true),
+    assistant: z.boolean().default(true),
   }),
   showWeather: z.boolean(),
   // Widgets de la pantalla de inicio (etapa 2).
@@ -33,8 +34,10 @@ export const settingsSchema = z.object({
       holidays: z.boolean().default(true),
       meals: z.boolean().default(true),
       tasks: z.boolean().default(true),
+      routines: z.boolean().default(true),
+      summary: z.boolean().default(true),
     })
-    .default({ countdowns: true, holidays: true, meals: true, tasks: true }),
+    .default({ countdowns: true, holidays: true, meals: true, tasks: true, routines: true, summary: true }),
   // Marco de fotos (etapa 3): valores del hogar. Cada dispositivo elige si lo usa y cuándo.
   frame: z
     .object({
@@ -49,7 +52,41 @@ export const settingsSchema = z.object({
       albums: z.array(z.string().max(64)).max(100).default([]),
     })
     .default(defaultFrame()),
+  // Etapa 4: estrellas y recompensas. Objetivo semanal por integrante (id → estrellas; 0 = sin objetivo).
+  stars: z
+    .object({
+      weeklyGoals: z.record(z.string().regex(/^\d+$/), z.number().int().min(0).max(1000)).default({}),
+      goalBonus: z.number().int().min(0).max(100).default(5),
+      speak: z.boolean().default(true),
+    })
+    .default(defaultStars()),
+  // Etapa 4: automatizaciones (todas gratuitas: corren en el servidor o en la tablet).
+  automations: z
+    .object({
+      routinePrompt: z.boolean().default(true),
+      morningTime: hhmm.default('07:30'),
+      nightTime: hhmm.default('20:00'),
+      dailySummary: z.boolean().default(true),
+      summaryTime: hhmm.default('07:15'),
+      summarySpeak: z.boolean().default(false),
+      shoppingFromMenu: z.boolean().default(false),
+      shoppingDay: z.number().int().min(1).max(7).default(7),
+      shoppingTime: hhmm.default('18:00'),
+      birthdayTasks: z.boolean().default(true),
+      birthdayDays: z.number().int().min(1).max(30).default(7),
+      overlapWarning: z.boolean().default(true),
+    })
+    .default(defaultAutomations()),
 });
+function defaultStars() {
+  return { weeklyGoals: {} as Record<string, number>, goalBonus: 5, speak: true };
+}
+function defaultAutomations() {
+  return {
+    routinePrompt: true, morningTime: '07:30', nightTime: '20:00', dailySummary: true, summaryTime: '07:15', summarySpeak: false,
+    shoppingFromMenu: false, shoppingDay: 7, shoppingTime: '18:00', birthdayTasks: true, birthdayDays: 7, overlapWarning: true,
+  };
+}
 function defaultFrame() {
   return { intervalSec: 20, order: 'random' as const, transition: 'zoom' as const, fit: 'cover' as const, showClock: true, showWeather: true, showCaption: true, showNextEvent: true, albums: [] as string[] };
 }
@@ -62,10 +99,12 @@ export const defaultSettings: Settings = {
   syncIntervalSec: 120,
   dayStart: '07:00',
   nightStart: '23:00',
-  modules: { tasks: true, shopping: true, meals: true, special: true, routines: true, photos: true },
+  modules: { tasks: true, shopping: true, meals: true, special: true, routines: true, photos: true, assistant: true },
   showWeather: true,
-  widgets: { countdowns: true, holidays: true, meals: true, tasks: true },
+  widgets: { countdowns: true, holidays: true, meals: true, tasks: true, routines: true, summary: true },
   frame: defaultFrame(),
+  stars: defaultStars(),
+  automations: defaultAutomations(),
 };
 
 let cache: Settings | null = null;
@@ -80,6 +119,8 @@ export async function getSettings(): Promise<Settings> {
     modules: { ...defaultSettings.modules, ...(stored.modules ?? {}) },
     widgets: { ...defaultSettings.widgets, ...(stored.widgets ?? {}) },
     frame: { ...defaultSettings.frame, ...(stored.frame ?? {}) },
+    stars: { ...defaultSettings.stars, ...(stored.stars ?? {}) },
+    automations: { ...defaultSettings.automations, ...(stored.automations ?? {}) },
   };
   cache = settingsSchema.parse(merged);
   return cache;
@@ -94,6 +135,8 @@ export async function saveSettings(s: unknown) {
     modules: { ...cur.modules, ...(inp.modules ?? {}) },
     widgets: { ...cur.widgets, ...(inp.widgets ?? {}) },
     frame: { ...cur.frame, ...(inp.frame ?? {}) },
+    stars: { ...cur.stars, ...(inp.stars ?? {}) },
+    automations: { ...cur.automations, ...(inp.automations ?? {}) },
   });
   await q(`INSERT INTO settings (id, data) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`, [parsed]);
   cache = parsed;
