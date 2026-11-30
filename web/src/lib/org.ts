@@ -7,7 +7,7 @@ import { apiMutate, getState, newClientId, useStore } from './store';
 import { demoOrg } from './demoOrg';
 
 const cache = new Map<string, unknown>();
-const fetchedAt = new Map<string, number>(); // orgVersion con la que se leyó cada recurso
+const fetchedAt = new Map<string, string>(); // versión con la que se leyó cada recurso
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const inflight = new Map<string, Promise<void>>();
@@ -26,7 +26,7 @@ export function patchOrg<T>(key: string, fn: (d: T) => T) {
   if (cur !== undefined) setOrgData(key, fn(cur));
 }
 
-async function load(key: string, path: string, version: number) {
+async function load(key: string, path: string, version: string) {
   if (inflight.has(key)) return inflight.get(key);
   const p = (async () => {
     try {
@@ -48,7 +48,10 @@ async function load(key: string, path: string, version: number) {
 /** Lee un recurso (`key` identifica la caché, `path` la URL). Se refresca solo. */
 export function useOrg<T>(key: string, path: string, enabled = true): T | undefined {
   const demo = useStore((s) => s.demo);
-  const version = useStore((s) => s.orgVersion);
+  // Las fechas especiales incluyen feriados que vienen de Google: también se releen cuando cambian los calendarios.
+  const orgVersion = useStore((s) => s.orgVersion);
+  const calVersion = useStore((s) => (key === 'special' ? (s.boot?.version ?? 0) : 0));
+  const version = `${orgVersion}:${calVersion}`;
   const data = useSyncExternalStore(
     (l) => {
       listeners.add(l);

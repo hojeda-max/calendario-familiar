@@ -351,20 +351,21 @@ let flushing = false;
 export async function flushOutbox() {
   if (flushing || !state.outbox.length || state.demo) return;
   flushing = true;
+  let sentAll = false;
   try {
-    let queue = [...state.outbox];
-    while (queue.length) {
-      const op = queue[0];
+    // Se trabaja siempre sobre la cola actual (no una copia): lo que se agregue mientras se envía no se pierde.
+    while (state.outbox.length) {
+      const op = state.outbox[0];
       try {
         await send(op);
       } catch (e) {
         if (e instanceof OfflineError) break;
         toast(`No se pudo enviar "${op.label}": ${(e as Error).message}`, 'error');
       }
-      queue = queue.slice(1);
-      await saveOutbox(queue);
+      await saveOutbox(state.outbox.filter((o) => o.opId !== op.opId));
     }
-    if (!queue.length) {
+    sentAll = !state.outbox.length;
+    if (sentAll) {
       setEvents(state.events.filter((e) => !e.pending));
       await refreshAfterWrite();
       // Fuerza a las pantallas de tareas/compras/menú a releer los datos ya confirmados.
@@ -374,37 +375,46 @@ export async function flushOutbox() {
   } finally {
     flushing = false;
   }
+  // Si llegó algo nuevo justo al terminar, se envía también.
+  if (!sentAll && state.outbox.length && state.online) flushOutbox();
 }
 
+// Los cambios con conexión también se envían de a uno y en orden (p. ej., crear una lista y enseguida
+// agregarle un producto): cada envío espera al anterior.
+let apiChain: Promise<unknown> = Promise.resolve();
+
 /** Cambio de tareas/compras/menú/fechas: se aplica en pantalla al instante y, sin conexión, queda en cola. */
-export async function apiMutate(method: string, path: string, body: unknown, label: string, optimistic: () => void) {
-  if (state.demo) {
-    optimistic();
-    return true;
-  }
+export function apiMutate(method: string, path: string, body: unknown, label: string, optimistic: () => void): Promise<boolean> {
   optimistic();
-  // Si ya hay cambios esperando, este va detrás de ellos para respetar el orden (p. ej., crear y luego completar).
-  if (state.outbox.length) {
-    await saveOutbox([...state.outbox, { opId: newClientId(), type: 'api', method, path, body, label }]);
-    flushOutbox();
-    return true;
-  }
-  try {
-    await send({ opId: newClientId(), type: 'api', method, path, body, label });
-    markOnline();
-    return true;
-  } catch (e) {
-    if (e instanceof OfflineError || (e instanceof ApiError && e.status >= 502 && !navigator.onLine)) {
-      set({ online: false });
-      await saveOutbox([...state.outbox, { opId: newClientId(), type: 'api', method, path, body, label }]);
+  if (state.demo) return Promise.resolve(true);
+  const op: OutboxOp = { opId: newClientId(), type: 'api', method, path, body, label };
+  const run = async () => {
+    // Si ya hay cambios esperando, este va detrás de ellos para respetar el orden (p. ej., crear y luego completar).
+    if (state.outbox.length) {
+      await saveOutbox([...state.outbox, op]);
+      flushOutbox();
       return true;
     }
-    if (e instanceof ApiError && e.status === 401) set({ status: 'anon', boot: null });
-    else toast(e instanceof Error ? e.message : 'No se pudo guardar', 'error');
-    // Se vuelve a leer del servidor para deshacer el cambio optimista.
-    set({ orgVersion: state.orgVersion + 0.5 });
-    return false;
-  }
+    try {
+      await send(op);
+      markOnline();
+      return true;
+    } catch (e) {
+      if (e instanceof OfflineError || (e instanceof ApiError && e.status >= 502 && !navigator.onLine)) {
+        set({ online: false });
+        await saveOutbox([...state.outbox, op]);
+        return true;
+      }
+      if (e instanceof ApiError && e.status === 401) set({ status: 'anon', boot: null });
+      else toast(e instanceof Error ? e.message : 'No se pudo guardar', 'error');
+      // Se vuelve a leer del servidor para deshacer el cambio optimista.
+      set({ orgVersion: state.orgVersion + 0.5 });
+      return false;
+    }
+  };
+  const p = apiChain.then(run, run);
+  apiChain = p.catch(() => {});
+  return p;
 }
 
 export function createEvent(input: EventInput) {
