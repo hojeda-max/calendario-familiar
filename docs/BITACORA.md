@@ -185,3 +185,34 @@
 - El dictado por voz depende del navegador: funciona en Chrome (Android y computadora) y Safari; en el WebView de
   Fully Kiosk puede no estar disponible (se escribe la frase).
 - Leer invitaciones directamente desde Gmail (requeriría otro permiso de Google; hoy se pega el texto o una captura).
+
+## Listas por voz (30/11/2026)
+
+### Implementado
+- **Compras → "Dictar lista"**: se toca el micrófono y se dicen los productos ("necesito leche, dos kilos de papa, pan
+  lactal y detergente"). El dictado sigue escuchando entre pausas hasta tocar ■. Aparece un **borrador para
+  confirmar** con cada producto, su cantidad ("2 kg", "½ docena", "3 latas") y su categoría; se puede destildar,
+  corregir o quitar cada renglón y elegir la lista de destino. Lo que ya está pendiente en esa lista no se repite.
+  Si la familia ya compró "Galletitas", dictar "galletita" usa el nombre y la categoría de siempre.
+- **Crear una lista hablando**: "Lista para el asado: carne, chorizos y carbón" propone la **lista nueva «Asado»**
+  (el nombre se puede cambiar o elegir otra lista).
+- **Desde un audio**: una nota de voz (por ejemplo de WhatsApp, guardada en Archivos) se pasa a texto con OpenAI y,
+  si la IA está activada, Claude Haiku la ordena (entiende correcciones como "dos kilos, no, mejor tres").
+  Sin IA se usa el intérprete local. "Ordenar con IA" también está disponible para lo dictado o escrito.
+- **Tareas → "Dictar"**: "Magnolia ordenar la pieza, Hernán pagar la luz el viernes y sacar la basura" → 3 tareas
+  con integrante y fecha. "Lavar y secar la ropa" queda como una sola tarea (la "y" solo separa si sigue un nombre).
+- La lógica de voz de "Agendar con una frase" pasó a un módulo compartido (`components/voice.tsx`); el comportamiento
+  de los eventos no cambió.
+
+### Verificado
+- 8 pruebas del intérprete de listas (`web/test/listParse.test.ts`); las 21 del intérprete de frases siguen pasando.
+- 4 pruebas del servidor (`server/test/lists.test.ts`): IA de compras y tareas contra Anthropic simulado, validación,
+  sin clave (501) y la pista de compras/tareas al pasar el audio a texto. Las 43 anteriores siguen pasando.
+- Prueba en Chromium (`server/test/e2e-lists.ts`): dictado con 3 pausas en el iPad (5 productos, sin repetir la
+  leche), nota de voz en el celular que crea la lista «Asado» con la IA, y 3 tareas dictadas. `e2e-stage4.ts`
+  (agendar por voz, audio y grabación en la tablet) sigue pasando.
+
+### Pendiente / ideas
+- Menú semanal por voz ("el lunes milanesas con puré") no se hizo: se puede sumar con el mismo patrón.
+- Compartir una nota de voz desde WhatsApp (Android) sigue abriendo "Agendar con una frase"; para listas se usa
+  "Desde un audio" en Compras o Tareas.

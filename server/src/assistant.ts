@@ -7,7 +7,7 @@ import { requireAuth } from './auth.js';
 import { getSettings } from './settings.js';
 import { localDate } from './tz.js';
 import { HttpError } from './errors.js';
-import { AiError, aiConfigured, aiMealIdeas, aiParseEvents } from './ai.js';
+import { AiError, aiConfigured, aiMealIdeas, aiParseEvents, aiParseList } from './ai.js';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
 
@@ -50,6 +50,27 @@ export async function assistantRoutes(app: FastifyInstance) {
       return { source: 'ai', ...r };
     },
   );
+
+  // Lista dictada o grabada (compras o tareas) → borrador. La versión gratuita corre en el navegador.
+  app.post('/api/assistant/parse-list', { preHandler: requireAuth }, async (req) => {
+    const b = z.object({ kind: z.enum(['shopping', 'tasks']), text: z.string().trim().min(1, 'Falta el texto').max(20_000) }).parse(req.body);
+    const s = await getSettings();
+    const now = new Date();
+    const [members, lists] = await Promise.all([
+      q<{ name: string }>('SELECT name FROM members ORDER BY sort, id'),
+      q<{ name: string }>('SELECT name FROM shopping_lists ORDER BY sort, created_at'),
+    ]);
+    return guard(() =>
+      aiParseList({
+        kind: b.kind,
+        text: b.text,
+        today: localDate(now, s.timeZone),
+        weekday: now.toLocaleDateString('es-AR', { timeZone: s.timeZone, weekday: 'long' }),
+        members: members.rows,
+        lists: lists.rows.map((l) => l.name),
+      }),
+    );
+  });
 
   app.post('/api/assistant/meal-ideas', { preHandler: requireAuth }, async (req) => {
     const b = z.object({ count: z.number().int().min(1).max(10).default(6), hint: z.string().trim().max(200).optional() }).parse(req.body ?? {});

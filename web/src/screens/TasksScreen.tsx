@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Columns3, Flag, History, List, Plus, Repeat as RepeatIcon, Trash2, Undo2 } from 'lucide-react';
+import { Check, Columns3, Flag, History, List, Mic, Plus, Repeat as RepeatIcon, Trash2, Undo2 } from 'lucide-react';
 import { useStore, toast } from '../lib/store';
 import { orgChange, uid, useOrg } from '../lib/org';
 import { setPrefs, usePrefs } from '../lib/prefs';
@@ -9,6 +9,7 @@ import type { Member, Repeat, Task, TaskLog, TasksData } from '../lib/types';
 import { dueLabel, GROUP_LABELS, nextDue, PRIORITY_LABELS, REPEAT_LABELS, sortTasks, TASK_ICONS, taskGroup, type TaskGroup } from '../lib/tasks';
 import { addDays, fmtLongDate, localDate } from '../lib/time';
 import { Avatar, Button, Field, inputCls, Sheet } from '../components/ui';
+import { TasksVoiceSheet } from './TasksVoice';
 import { ChipChoice, EmojiGrid, EmptyState, MemberChoice, MemberFilter, ModuleScreen, ScreenTitle, Segmented, useFastPoll } from '../components/common';
 
 const KEY = 'tasks';
@@ -49,6 +50,7 @@ export function TasksScreen() {
   const [tab, setTab] = useState<'pending' | 'done'>('pending');
   const [member, setMember] = useState<number | 'all'>('all');
   const [edit, setEdit] = useState<Partial<Task> | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const members = boot.members;
   const layout = roomy ? prefs.tasksLayout : 'list';
   const by = boot.principal.name;
@@ -104,6 +106,9 @@ export function TasksScreen() {
               ))}
             </div>
           )}
+ <Button className="h-14 short:h-11" onClick={() => setVoiceOpen(true)}>
+            <Mic size={22} /> Dictar
+          </Button>
           <span className="hidden sm:block">
             <Button kind="primary" className="h-14 short:h-11" onClick={() => setEdit({ member_id: member === 'all' ? null : member })}>
               <Plus size={24} /> Tarea
@@ -126,6 +131,7 @@ export function TasksScreen() {
       ) : (
         <Grouped tasks={filtered} members={members} today={today} onComplete={onComplete} onEdit={setEdit} />
       )}
+      {voiceOpen && <TasksVoiceSheet defaultMember={member === 'all' ? null : member} onClose={() => setVoiceOpen(false)} />}
       <TaskForm task={edit} onClose={() => setEdit(null)} members={members} today={today} />
     </ModuleScreen>
   );
