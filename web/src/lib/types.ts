@@ -36,6 +36,7 @@ export interface Calendar {
   is_primary: boolean;
   enabled: boolean;
   member_id: number | null;
+  only_color: string | null;
   last_synced_at: string | null;
   last_error: string | null;
   account_email: string;

@@ -283,6 +283,31 @@ test('mover un evento a otro integrante (otro calendario de la misma cuenta)', a
   assert.equal(evs[0].calendar_id, hernan);
 });
 
+test('un calendario puede mostrar solo los eventos de un color', async () => {
+  google.put('hernan@gmail.com', { id: 'trabajo-casa', colorId: '10', summary: 'Acto escolar', start: { dateTime: '2026-12-14T09:00:00-03:00' }, end: { dateTime: '2026-12-14T10:00:00-03:00' } });
+  google.put('hernan@gmail.com', { id: 'trabajo-oficina', summary: 'Reunión de directorio', start: { dateTime: '2026-12-14T11:00:00-03:00' }, end: { dateTime: '2026-12-14T12:00:00-03:00' } });
+  await call('POST', '/api/sync');
+  const boot = (await call('GET', '/api/bootstrap')).body;
+  const cal = boot.calendars.find((c: any) => c.summary === 'Hernán');
+  let titles = (await listEvents()).map((e) => e.summary);
+  assert.ok(titles.includes('Acto escolar') && titles.includes('Reunión de directorio'));
+  const r = await call('PATCH', `/api/calendars/${cal.id}`, { onlyColor: '10' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await call('GET', '/api/bootstrap')).body.calendars.find((c: any) => c.id === cal.id).only_color, '10');
+  titles = (await listEvents()).map((e) => e.summary);
+  assert.ok(titles.includes('Acto escolar'));
+  assert.ok(!titles.includes('Reunión de directorio'), 'los eventos de otro color no llegan al dispositivo');
+  // Un evento creado desde la app en ese calendario se crea con el color, así se ve.
+  const c = await call('POST', '/api/events', {
+    calendarId: cal.id, summary: 'Turno médico', allDay: false, startDate: '2026-12-15', endDate: '2026-12-15',
+    startTime: '08:00', endTime: '09:00', location: '', description: '', recurrence: 'none', reminder: 'default',
+  });
+  assert.equal(c.status, 200, JSON.stringify(c.body));
+  assert.ok((await listEvents()).some((e) => e.summary === 'Turno médico'));
+  await call('PATCH', `/api/calendars/${cal.id}`, { onlyColor: null });
+  assert.ok((await listEvents()).some((e) => e.summary === 'Reunión de directorio'));
+});
+
 test('si Google invalida el syncToken (410) se rehace la sincronización completa', async () => {
   google.expireTokens = true;
   google.put('hernan@gmail.com', { id: 'nuevo', summary: 'Evento tras 410', start: { dateTime: '2026-12-12T10:00:00-03:00' }, end: { dateTime: '2026-12-12T11:00:00-03:00' } });

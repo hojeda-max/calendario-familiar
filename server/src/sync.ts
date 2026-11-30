@@ -63,6 +63,7 @@ function toRow(cal: CalendarRow, ev: any, tz: string) {
     original_start: ev.originalStartTime ? ev.originalStartTime.dateTime ?? ev.originalStartTime.date : null,
     etag: ev.etag ?? null,
     html_link: ev.htmlLink ?? null,
+    color_id: ev.colorId ?? null,
     editable: Boolean(writable(cal.access_role) && organizerOk && !ev.locked),
     reminders: ev.reminders ?? null,
     time_zone: ev.start?.timeZone ?? null,
@@ -77,17 +78,17 @@ async function upsert(db: Db, cal: CalendarRow, ev: any, tz: string) {
   const r = toRow(cal, ev, tz);
   await db.query(
     `INSERT INTO events (calendar_id, google_id, ical_uid, recurring_event_id, is_master, summary, description, location,
-       all_day, start_at, end_at, start_date, end_date, recurrence, original_start, etag, html_link, editable, reminders, time_zone, updated)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+       all_day, start_at, end_at, start_date, end_date, recurrence, original_start, etag, html_link, editable, reminders, time_zone, updated, color_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
      ON CONFLICT (calendar_id, google_id) DO UPDATE SET
        ical_uid=EXCLUDED.ical_uid, recurring_event_id=EXCLUDED.recurring_event_id, is_master=EXCLUDED.is_master,
        summary=EXCLUDED.summary, description=EXCLUDED.description, location=EXCLUDED.location, all_day=EXCLUDED.all_day,
        start_at=EXCLUDED.start_at, end_at=EXCLUDED.end_at, start_date=EXCLUDED.start_date, end_date=EXCLUDED.end_date,
        recurrence=EXCLUDED.recurrence, original_start=EXCLUDED.original_start, etag=EXCLUDED.etag, html_link=EXCLUDED.html_link,
-       editable=EXCLUDED.editable, reminders=EXCLUDED.reminders, time_zone=EXCLUDED.time_zone, updated=EXCLUDED.updated`,
+       editable=EXCLUDED.editable, reminders=EXCLUDED.reminders, time_zone=EXCLUDED.time_zone, updated=EXCLUDED.updated, color_id=EXCLUDED.color_id`,
     [cal.id, r.google_id, r.ical_uid, r.recurring_event_id, r.is_master, r.summary, r.description, r.location, r.all_day,
      r.start_at, r.end_at, r.start_date, r.end_date, r.recurrence, r.original_start, r.etag, r.html_link, r.editable,
-     r.reminders ? JSON.stringify(r.reminders) : null, r.time_zone, r.updated],
+     r.reminders ? JSON.stringify(r.reminders) : null, r.time_zone, r.updated, r.color_id],
   );
 }
 

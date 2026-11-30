@@ -65,7 +65,7 @@ function buildTimes(input: EventInput, tz: string) {
 }
 
 
-async function loadCalendar(id: number): Promise<CalendarRow & { enabled: boolean; summary: string }> {
+async function loadCalendar(id: number): Promise<CalendarRow & { enabled: boolean; summary: string; only_color: string | null }> {
   const { rows } = await q('SELECT * FROM calendars WHERE id = $1 AND NOT removed', [id]);
   if (!rows[0]) throw new HttpError(404, 'Calendario no encontrado');
   return rows[0];
@@ -106,6 +106,7 @@ export async function eventRoutes(app: FastifyInstance) {
       `SELECT ${eventColumns}, m.recurrence AS series_recurrence
          FROM events e
          JOIN calendars c ON c.id = e.calendar_id AND c.enabled AND NOT c.removed
+                          AND (c.only_color IS NULL OR e.color_id = c.only_color)
          LEFT JOIN events m ON m.calendar_id = e.calendar_id AND m.google_id = e.recurring_event_id AND m.is_master
         WHERE NOT e.is_master AND e.start_at < $2 AND e.end_at > $1
         ORDER BY e.all_day DESC, e.start_at, e.end_at`,
@@ -127,6 +128,8 @@ export async function eventRoutes(app: FastifyInstance) {
       reminders: buildReminders(input.reminder),
     };
     if (input.clientId) body.id = input.clientId;
+    // Si el calendario solo muestra un color, el evento nuevo se crea con ese color para que se vea.
+    if (cal.only_color) body.colorId = cal.only_color;
     const rec = buildRecurrence(input.recurrence, input.startDate);
     if (rec && rec.length) body.recurrence = rec;
     let ev;

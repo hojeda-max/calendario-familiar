@@ -341,7 +341,7 @@ function Calendars() {
       refreshBoot();
     }
   }, []);
-  const patch = async (id: number, body: { enabled?: boolean; memberId?: number | null }) => {
+  const patch = async (id: number, body: { enabled?: boolean; memberId?: number | null; onlyColor?: string | null }) => {
     if (demoGuard()) return;
     setBusyId(id);
     try {
@@ -437,7 +437,23 @@ function Calendars() {
                       {c.enabled && c.last_synced_at && busyId !== c.id && ` · sincronizado ${localTime(new Date(c.last_synced_at), boot.settings.timeZone)}`}
                     </div>
                     {c.last_error && c.enabled && <div className="text-sm font-bold text-danger">{c.last_error}</div>}
+                    {c.only_color && (
+                      <div className="text-sm font-semibold text-accent">
+                        Solo se ven los eventos pintados de {GOOGLE_COLORS.find((g) => g.id === c.only_color)?.name ?? 'ese color'} en Google Calendar
+                      </div>
+                    )}
                   </div>
+                  <select
+                    className="min-h-12 rounded-xl border border-line bg-surface-2 px-3 text-base font-bold"
+                    value={c.only_color ?? ''}
+                    onChange={(e) => patch(c.id, { onlyColor: e.target.value || null })}
+                    aria-label={`Qué eventos mostrar de ${c.summary}`}
+                  >
+                    <option value="">Todos los eventos</option>
+                    {GOOGLE_COLORS.map((g) => (
+                      <option key={g.id} value={g.id}>Solo color {g.name}</option>
+                    ))}
+                  </select>
                   <select
                     className="min-h-12 rounded-xl border border-line bg-surface-2 px-3 text-base font-bold"
                     value={c.member_id ?? ''}
@@ -463,6 +479,21 @@ function Calendars() {
     </div>
   );
 }
+
+// Colores de evento de Google Calendar (colorId → nombre en español, como en la app de Google).
+const GOOGLE_COLORS = [
+  { id: '10', name: 'Albahaca' },
+  { id: '2', name: 'Salvia' },
+  { id: '7', name: 'Pavo real' },
+  { id: '9', name: 'Arándano' },
+  { id: '1', name: 'Lavanda' },
+  { id: '3', name: 'Uva' },
+  { id: '4', name: 'Flamenco' },
+  { id: '11', name: 'Tomate' },
+  { id: '6', name: 'Mandarina' },
+  { id: '5', name: 'Banana' },
+  { id: '8', name: 'Grafito' },
+];
 
 // ---------------- Usuarios y dispositivos ----------------
 interface UserRow { id: number; email: string; name: string | null; role: 'admin' | 'member'; last_login_at: string | null }

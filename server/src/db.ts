@@ -127,6 +127,12 @@ const migrations: string[] = [
   CREATE TABLE meta (key text PRIMARY KEY, value text NOT NULL);
   INSERT INTO meta VALUES ('version', '1');
   `,
+  // 2: color de cada evento y filtro "solo los eventos de este color" por calendario.
+  `
+  ALTER TABLE events ADD COLUMN color_id text;
+  ALTER TABLE calendars ADD COLUMN only_color text;
+  UPDATE calendars SET sync_token = NULL, instances_refreshed_at = NULL;
+  `,
 ];
 
 export async function migrate() {

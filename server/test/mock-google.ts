@@ -19,6 +19,7 @@ export interface MockEvent {
   location?: string;
   description?: string;
   reminders?: unknown;
+  colorId?: string;
 }
 
 export class MockGoogle {

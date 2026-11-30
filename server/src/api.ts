@@ -26,7 +26,7 @@ export async function apiRoutes(app: FastifyInstance) {
     const [settings, members, calendars, accounts, version] = await Promise.all([
       getSettings(),
       q('SELECT id, name, color, avatar, sort FROM members ORDER BY sort, id'),
-      q(`SELECT c.id, c.summary, c.google_color, c.access_role, c.is_primary, c.enabled, c.member_id, c.last_synced_at, c.last_error, a.email AS account_email
+      q(`SELECT c.id, c.summary, c.google_color, c.access_role, c.is_primary, c.enabled, c.member_id, c.only_color, c.last_synced_at, c.last_error, a.email AS account_email
            FROM calendars c JOIN google_accounts a ON a.id = c.account_id
           WHERE NOT c.removed ORDER BY a.email, c.is_primary DESC, c.summary`),
       q(`SELECT id, email, status, last_error FROM google_accounts ORDER BY id`),
@@ -119,11 +119,14 @@ export async function apiRoutes(app: FastifyInstance) {
 
   app.patch('/api/calendars/:id', { preHandler: requireAdmin }, async (req) => {
     const { id } = z.object({ id: z.coerce.number() }).parse(req.params);
-    const b = z.object({ enabled: z.boolean().optional(), memberId: z.number().int().nullable().optional() }).parse(req.body);
+    const b = z
+      .object({ enabled: z.boolean().optional(), memberId: z.number().int().nullable().optional(), onlyColor: z.string().regex(/^\d{1,2}$/).nullable().optional() })
+      .parse(req.body);
     const { rows } = await q(
-      `UPDATE calendars SET enabled = COALESCE($2, enabled), member_id = CASE WHEN $3::boolean THEN $4 ELSE member_id END
+      `UPDATE calendars SET enabled = COALESCE($2, enabled), member_id = CASE WHEN $3::boolean THEN $4 ELSE member_id END,
+              only_color = CASE WHEN $5::boolean THEN $6 ELSE only_color END
         WHERE id = $1 RETURNING id, enabled, sync_token`,
-      [id, b.enabled ?? null, b.memberId !== undefined, b.memberId ?? null],
+      [id, b.enabled ?? null, b.memberId !== undefined, b.memberId ?? null, b.onlyColor !== undefined, b.onlyColor ?? null],
     );
     if (!rows[0]) return { ok: false };
     await bumpVersion();
