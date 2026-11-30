@@ -67,3 +67,23 @@ export function upcoming(items: SpecialDate[], today: string, onlyCountdown = fa
     .filter((o) => !o.past)
     .sort((a, b) => a.days - b.days || a.item.title.localeCompare(b.item.title));
 }
+
+/** Apariciones de una fecha especial que tocan el rango [from, to) (días YYYY-MM-DD). */
+export function occurrencesInRange(item: SpecialDate, from: string, to: string): Omit<Occurrence, 'days' | 'ongoing' | 'past'>[] {
+  const len = item.end_date ? Math.max(0, daysBetween(item.date, item.end_date)) : 0;
+  const starts: string[] = [];
+  if (item.yearly) {
+    const y0 = Number(from.slice(0, 4)) - 1;
+    const y1 = Number(to.slice(0, 4));
+    for (let y = y0; y <= y1; y++) if (y >= Number(item.date.slice(0, 4))) starts.push(sameDayInYear(item.date, y));
+  } else starts.push(item.date);
+  const baseYear = Number(item.date.slice(0, 4));
+  return starts
+    .map((start) => ({ start, end: addDaysStr(start, len) }))
+    .filter((o) => o.end >= from && o.start < to)
+    .map((o) => {
+      const y = Number(o.start.slice(0, 4));
+      const age = item.yearly && (item.kind === 'birthday' || item.kind === 'anniversary') && baseYear > 1900 && baseYear < y ? y - baseYear : null;
+      return { item, start: o.start, end: o.end, age };
+    });
+}

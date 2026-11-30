@@ -11,6 +11,53 @@ import { Avatar, Button, Sheet, Toggle } from '../components/ui';
 import { AgendaView, DayView, MembersView, MonthView, WeekView } from './views';
 import { EventDetail, EventForm, type FormTarget } from './EventSheets';
 import { HomeWidgets } from '../components/HomeWidgets';
+import { useOrg } from '../lib/org';
+import type { SpecialData, SpecialDate } from '../lib/types';
+import { kindInfo, occurrencesInRange } from '../lib/special';
+import { SPECIAL_KEY, SPECIAL_PATH, SpecialForm } from '../screens/SpecialScreen';
+
+const SPECIAL_PREFIX = 'special:';
+
+/** Las Fechas especiales (cumpleaños, aniversarios, viajes…) como eventos de todo el día, solo para mostrar. */
+function specialViewEvents(items: SpecialDate[], from: string, to: string, hiddenMembers: number[]): ViewEvent[] {
+  const hidden = new Set(hiddenMembers);
+  const out: ViewEvent[] = [];
+  for (const item of items) {
+    if (item.member_id != null && hidden.has(item.member_id)) continue;
+    for (const o of occurrencesInRange(item, from, to)) {
+      const emoji = item.emoji || kindInfo(item.kind).emoji;
+      const summary = `${emoji} ${item.title}${o.age != null ? ` (${o.age})` : ''}`;
+      out.push({
+        id: `${SPECIAL_PREFIX}${item.id}:${o.start}`,
+        calendar_id: -1,
+        google_id: '',
+        ical_uid: null,
+        recurring_event_id: null,
+        summary,
+        description: null,
+        location: null,
+        all_day: true,
+        start_at: `${o.start}T00:00:00Z`,
+        end_at: `${addDays(o.end, 1)}T00:00:00Z`,
+        start_date: o.start,
+        end_date: addDays(o.end, 1),
+        original_start: null,
+        etag: null,
+        html_link: null,
+        editable: false,
+        reminders: null,
+        series_recurrence: null,
+        memberIds: item.member_id != null ? [item.member_id] : [],
+        calendarIds: [],
+        startDay: o.start,
+        endDay: o.end,
+        startMin: 0,
+        endMin: 24 * 60,
+      });
+    }
+  }
+  return out;
+}
 
 const VIEWS: { id: ViewName; label: string }[] = [
   { id: 'week', label: 'Semana' },
@@ -62,7 +109,10 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
   const today = localDate(now, tz);
   const [anchor, setAnchor] = useState(today);
   const view: ViewName = home ? (phone ? 'agenda' : 'week') : prefs.view;
-  const events = useViewEvents();
+  const calEvents = useViewEvents();
+  const showSpecial = boot.settings.modules.special;
+  const special = useOrg<SpecialData>(SPECIAL_KEY, SPECIAL_PATH, showSpecial);
+  const [editSpecial, setEditSpecial] = useState<SpecialDate | null>(null);
   const members = useMemo(() => new Map(boot.members.map((m) => [m.id, m])), [boot.members]);
 
   const [detail, setDetail] = useState<ViewEvent | null>(null);
@@ -80,11 +130,34 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
 
   // Tras un rato sin uso, volver a hoy (útil en la tablet de la cocina).
   const backToToday = useCallback(() => {
-    if (!detail && !form) setAnchor(localDate(new Date(), tz));
-  }, [detail, form, tz]);
+    if (!detail && !form && !editSpecial) setAnchor(localDate(new Date(), tz));
+  }, [detail, form, editSpecial, tz]);
   useIdle(prefs.returnToTodayMin, backToToday);
 
   const [rs, re] = rangeFor(view, anchor);
+  const events = useMemo(() => {
+    if (!showSpecial || !special?.items.length) return calEvents;
+    // Un evento destacado con cuenta regresiva ya está en el calendario: no se repite.
+    const norm = (t: string) => t.trim().toLowerCase();
+    const existing = new Set(calEvents.map((e) => `${e.startDay}|${norm(e.summary)}`));
+    const extra = specialViewEvents(special.items, rs, re, prefs.hiddenMembers).filter((v) => {
+      const item = special.items.find((x) => v.id.toString().startsWith(`${SPECIAL_PREFIX}${x.id}:`));
+      return !item || !existing.has(`${v.startDay}|${norm(item.title)}`);
+    });
+    return [...extra, ...calEvents];
+  }, [calEvents, showSpecial, special, rs, re, prefs.hiddenMembers]);
+  const openEvent = useCallback(
+    (e: ViewEvent) => {
+      if (typeof e.id === 'string' && e.id.startsWith(SPECIAL_PREFIX)) {
+        const id = e.id.slice(SPECIAL_PREFIX.length).split(':')[0];
+        const item = special?.items.find((x) => x.id === id);
+        if (item) setEditSpecial(item);
+        return;
+      }
+      setDetail(e);
+    },
+    [special],
+  );
   useEffect(() => {
     loadRange(zonedToUtc(rs, '00:00', tz).toISOString(), zonedToUtc(re, '00:00', tz).toISOString());
   }, [rs, re, tz]);
@@ -118,7 +191,7 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
     today,
     events,
     members,
-    onOpen: setDetail,
+    onOpen: openEvent,
     onCreate: (date: string, startMin?: number) => setForm({ ev: null, scope: 'single', date, startMin }),
     onPickDay: (d: string) => {
       setAnchor(d);
@@ -247,6 +320,7 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
         }}
       />
       <EventForm target={form} onClose={() => setForm(null)} today={today} />
+      <SpecialForm item={editSpecial} onClose={() => setEditSpecial(null)} members={boot.members} today={today} />
       <FilterSheet open={filters} onClose={() => setFilters(false)} />
     </div>
   );
