@@ -61,10 +61,11 @@ export async function deviceRoutes(app: FastifyInstance) {
   app.put('/api/devices/me/display', { preHandler: requireAuth }, async (req) => {
     const d = displaySchema.parse(req.body);
     const { rows } = await q(
-      `UPDATE sessions SET display = COALESCE(display, '{}'::jsonb) || $2::jsonb, display_rev = display_rev + 1 WHERE id = $1 RETURNING display_rev`,
+      `UPDATE sessions SET display = COALESCE(display, '{}'::jsonb) || $2::jsonb, display_rev = display_rev + 1 WHERE id = $1 RETURNING display, display_rev`,
       [req.principal!.sessionId, JSON.stringify(d)],
     );
-    return { rev: rows[0]?.display_rev ?? 0 };
+    // Se devuelve el perfil combinado: puede incluir cambios hechos a distancia mientras tanto.
+    return { rev: rows[0]?.display_rev ?? 0, display: rows[0]?.display ?? null };
   });
 
   app.post('/api/devices/me/heartbeat', { preHandler: requireAuth }, async (req) => {

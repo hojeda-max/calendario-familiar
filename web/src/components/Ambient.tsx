@@ -57,6 +57,10 @@ export function PhotoFrame() {
   const tz = boot.settings.timeZone;
   const data = usePhotos();
   const photos = useMemo(() => framePhotos(data, boot.settings), [data, boot.settings]);
+  // Si cambia qué fotos entran (desde otro dispositivo), se rehace la cola para no mostrar las que se quitaron.
+  const photosKey = useMemo(() => photos.map((p) => p.id).join(','), [photos]);
+  const byId = useMemo(() => new Map(photos.map((p) => [p.id, p])), [photos]);
+  const photosRef = useRef(photos);
   const now = useMinute();
   const weather = useWeather();
   const { next } = useUpcoming(now);
@@ -67,6 +71,7 @@ export function PhotoFrame() {
 
   // Orden: aleatorio sin repetir hasta mostrar todas, o por fecha.
   const nextPhoto = (): Photo | null => {
+    const photos = photosRef.current;
     if (!photos.length) return null;
     if (!queue.current.length) {
       const sorted = [...photos].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
@@ -76,6 +81,8 @@ export function PhotoFrame() {
   };
 
   useEffect(() => {
+    photosRef.current = photos;
+    queue.current = [];
     let alive = true;
     let timer: number;
     const advance = async () => {
@@ -100,11 +107,13 @@ export function PhotoFrame() {
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [photos.length, cfg.intervalSec, cfg.order, cfg.albums.join()]);
+  }, [photosKey, cfg.intervalSec, cfg.order]);
 
   useEffect(() => refreshDisplay(), [photos.length]);
 
-  const cur = slides[slides.length - 1];
+  const last = slides[slides.length - 1];
+  // El texto de la foto se toma de los datos actuales (pudo editarse mientras se mostraba).
+  const cur = last && { ...last, photo: byId.get(last.photo.id) ?? last.photo };
   const today = localDate(now, tz);
   const w = weather?.current;
   const WIcon = w ? weatherInfo(w.code, w.isDay).Icon : null;
@@ -113,7 +122,7 @@ export function PhotoFrame() {
   return (
     <div className="fixed inset-0 z-[60] cursor-none overflow-hidden bg-black text-white" role="presentation" aria-label="Marco de fotos. Tocá para volver.">
       {slides.map((s) => {
-        const active = s === cur;
+        const active = s === last;
         // Una foto vertical en pantalla horizontal (o al revés) se muestra completa, con fondo difuminado.
         const mismatch = s.photo.height > s.photo.width !== window.innerHeight > window.innerWidth;
         const fit = cfg.fit === 'contain' || mismatch ? 'contain' : 'cover';

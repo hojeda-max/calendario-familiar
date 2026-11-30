@@ -176,7 +176,14 @@ async function pushProfile() {
   const body = pending;
   setPending({});
   try {
-    const r = await api<{ rev: number }>('/api/devices/me/display', { method: 'PUT', body });
+    const r = await api<{ rev: number; display: Partial<DisplayProfile> | null }>('/api/devices/me/display', { method: 'PUT', body });
+    // El servidor devuelve el perfil combinado (puede traer cambios hechos a distancia): se aplica antes de
+    // dar la revisión por conocida, sin pisar lo que se cambió acá mientras tanto.
+    if (r.display) {
+      const merged = pickDisplay(r.display);
+      for (const k of Object.keys(pending)) delete (merged as Record<string, unknown>)[k];
+      setPrefs(merged, { fromServer: true });
+    }
     setKnownRev(r.rev);
   } catch {
     setPending({ ...body, ...pending }); // se reintenta en la próxima consulta de estado
