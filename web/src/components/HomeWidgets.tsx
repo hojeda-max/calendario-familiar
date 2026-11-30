@@ -9,6 +9,10 @@ import { daysBetween, startOfWeek } from '../lib/time';
 import { countdownText, kindInfo, upcoming } from '../lib/special';
 import { mealsKey, mealsPath, SLOTS } from '../screens/MealsScreen';
 import { SPECIAL_KEY, SPECIAL_PATH } from '../screens/SpecialScreen';
+import { useRoutines } from '../screens/RoutinesScreen';
+import { balanceOf, periodAt, progressOf, routineOnDay } from '../lib/routines';
+import { minutesOfDay } from '../lib/time';
+import { useMinute } from '../lib/hooks';
 
 function Chip({ onClick, children, label }: { onClick: () => void; children: ReactNode; label?: string }) {
   return (
@@ -24,12 +28,40 @@ export function HomeWidgets({ today, lead }: { today: string; lead?: ReactNode }
   const showMeals = s.modules.meals && s.widgets.meals;
   const showCount = s.modules.special && s.widgets.countdowns;
   const showHol = s.modules.special && s.widgets.holidays;
+  const showRoutines = s.modules.routines && s.widgets.routines;
+  const showSummary = s.modules.assistant && s.widgets.summary;
+  const members = useStore((st) => st.boot!.members);
+  const routines = useRoutines(showRoutines);
+  const now = useMinute();
   const week = startOfWeek(today);
   const tasks = useOrg<TasksData>('tasks', '/api/tasks', showTasks);
   const meals = useOrg<MealsData>(mealsKey(week), mealsPath(week), showMeals);
   const special = useOrg<SpecialData>(SPECIAL_KEY, SPECIAL_PATH, showCount || showHol);
 
   const chips: ReactNode[] = [];
+  if (showSummary) {
+    chips.push(
+      <Chip key="summary" onClick={() => navigate('/asistente')} label="Resumen del día y asistente">
+        <span aria-hidden>✨</span> <span>Resumen del día</span>
+      </Chip>,
+    );
+  }
+  if (showRoutines && routines) {
+    const p = periodAt(minutesOfDay(now, s.timeZone));
+    for (const m of members) {
+      const rs = routines.routines.filter((r) => r.member_id === m.id && routineOnDay(r, today) && (r.period === p || r.period === 'any'));
+      if (!rs.length) continue;
+      const prog = rs.map((r) => progressOf(routines, r, today)).reduce((a, x) => ({ done: a.done + x.done, total: a.total + x.total }), { done: 0, total: 0 });
+      chips.push(
+        <Chip key={`r${m.id}`} onClick={() => navigate(`/rutinas?integrante=${m.id}`)} label={`Rutina de ${m.name}`}>
+          <span aria-hidden>{rs[0].icon ?? '⭐'}</span>
+          <span>{m.name}</span>
+          <span className={`tabular shrink-0 ${prog.done >= prog.total ? 'text-[#2f7d4a]' : 'text-accent'}`}>{prog.done >= prog.total ? '¡Lista! 🎉' : `${prog.done}/${prog.total}`}</span>
+          <span className="tabular shrink-0 text-ink-2">⭐{balanceOf(routines, m.id).balance}</span>
+        </Chip>,
+      );
+    }
+  }
   if (showTasks && tasks) {
     const due = tasks.tasks.filter((t) => t.status === 'open' && t.due_date && t.due_date <= today);
     const late = due.filter((t) => t.due_date! < today).length;

@@ -11,12 +11,14 @@ import { localTime } from '../lib/time';
 import { applyUpdate, useUpdateAvailable } from '../lib/pwa';
 import { DeviceSheet, DevIcon, deviceSummary, DisplayForm, FrameSettingsPanel, isOnline, type DeviceRow } from './DisplaySettings';
 import { hasFully, isStandalone } from '../lib/kiosk';
+import { AssistantSettings } from './AssistantSettings';
 
 const SECTIONS = [
   { id: 'general', label: 'General', admin: true },
   { id: 'integrantes', label: 'Integrantes', admin: true },
   { id: 'calendarios', label: 'Calendarios', admin: true },
   { id: 'marco', label: 'Fotos y marco', admin: true },
+  { id: 'asistente', label: 'Rutinas y asistente', admin: true },
   { id: 'acceso', label: 'Usuarios y dispositivos', admin: true },
   { id: 'dispositivo', label: 'Este dispositivo', admin: false },
 ];
@@ -51,6 +53,7 @@ export function SettingsScreen() {
             {sec.id === 'integrantes' && <Members />}
             {sec.id === 'calendarios' && <Calendars />}
             {sec.id === 'marco' && <FrameSettingsPanel />}
+            {sec.id === 'asistente' && <AssistantSettings />}
             {sec.id === 'acceso' && <Access />}
             {sec.id === 'dispositivo' && <ThisDevice />}
           </>
@@ -112,12 +115,15 @@ function General() {
     { k: 'special', label: 'Fechas especiales' },
     { k: 'routines', label: 'Rutinas' },
     { k: 'photos', label: 'Fotos' },
+    { k: 'assistant', label: 'Asistente' },
   ];
   const widgets: { k: keyof Settings['widgets']; label: string }[] = [
     { k: 'tasks', label: 'Tareas para hoy' },
     { k: 'meals', label: 'Comidas de hoy' },
     { k: 'countdowns', label: 'Cuentas regresivas' },
     { k: 'holidays', label: 'Próximo feriado' },
+    { k: 'routines', label: 'Rutinas de hoy (con estrellas)' },
+    { k: 'summary', label: 'Resumen del día (asistente)' },
   ];
   return (
     <div className="max-w-2xl space-y-6">
@@ -181,7 +187,7 @@ function General() {
 
       <Card>
         <div className="mb-1 text-lg font-bold">Módulos visibles</div>
-        <p className="mb-3 text-ink-2">Ocultá los módulos que no usen. Rutinas llega en la próxima etapa y por ahora muestra "Próximamente".</p>
+        <p className="mb-3 text-ink-2">Ocultá los módulos que no usen.</p>
         <div className="space-y-2">
           {modules.map((m) => (
             <div key={m.k} className="flex items-center justify-between">

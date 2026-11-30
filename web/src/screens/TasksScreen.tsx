@@ -66,7 +66,7 @@ export function TasksScreen() {
   const onComplete = (t: Task) => {
     completeTask(t, today, by);
     const m = members.find((x) => x.id === t.member_id);
-    toast(m ? `¡Bien, ${m.name}! ✨` : '¡Listo! ✨', 'ok');
+    toast(m ? `¡Bien, ${m.name}!${(t.stars ?? 0) > 0 ? ` +${t.stars} ⭐` : ' ✨'}` : '¡Listo! ✨', 'ok');
   };
 
   return (
@@ -171,6 +171,7 @@ function TaskCard({ t, member, today, onComplete, onEdit, showMember }: {
                 <RepeatIcon size={14} aria-hidden /> {REPEAT_LABELS[t.repeat]}
               </span>
             )}
+            {(t.stars ?? 0) > 0 && <span className="inline-flex items-center gap-0.5">⭐{t.stars}</span>}
             {t.priority === 2 && (
               <span className="inline-flex items-center gap-1 text-danger">
                 <Flag size={14} aria-hidden /> Alta
@@ -331,6 +332,8 @@ function TaskFormInner({ task, onClose, members, today }: { task: Partial<Task>;
   const [due, setDue] = useState<string | null>(task.due_date ?? (isNew ? today : null));
   const [repeat, setRepeat] = useState<Repeat>(task.repeat ?? 'none');
   const [priority, setPriority] = useState<0 | 1 | 2>(task.priority ?? 1);
+  const [stars, setStars] = useState(task.stars ?? 0);
+  const routinesOn = useStore((s) => s.boot?.settings.modules.routines);
   const [description, setDescription] = useState(task.description ?? '');
   const [confirmDel, setConfirmDel] = useState(false);
   const dueChoice = due === null ? 'none' : due === today ? 'today' : due === addDays(today, 1) ? 'tomorrow' : 'other';
@@ -339,9 +342,9 @@ function TaskFormInner({ task, onClose, members, today }: { task: Partial<Task>;
     if (!title.trim()) return toast('Escribí un título', 'error');
     const id = task.id ?? uid();
     const effectiveDue = due ?? (repeat !== 'none' ? today : null);
-    const body = { title: title.trim(), icon, memberId, dueDate: effectiveDue, repeat, priority, description };
+    const body = { title: title.trim(), icon, memberId, dueDate: effectiveDue, repeat, priority, description, stars: memberId ? stars : 0 };
     const local: Task = {
-      id, title: body.title, icon, member_id: memberId, due_date: effectiveDue, repeat, priority, description,
+      id, title: body.title, icon, member_id: memberId, due_date: effectiveDue, repeat, priority, description, stars: body.stars,
       status: (task.status as Task['status']) ?? 'open', completed_at: task.completed_at ?? null,
     };
     orgChange<TasksData>(KEY, 'PUT', `/api/tasks/${id}`, body, body.title, (d) => ({
@@ -413,6 +416,11 @@ function TaskFormInner({ task, onClose, members, today }: { task: Partial<Task>;
         <Field label="Prioridad" group>
           <ChipChoice value={priority} onChange={setPriority} options={PRIORITY_LABELS.map((l, i) => ({ id: i as 0 | 1 | 2, label: l }))} />
         </Field>
+        {routinesOn && memberId !== null && (
+          <Field label="Estrellas al completarla" group hint="Se suman al responsable, como en las rutinas, y se pueden canjear por premios.">
+            <ChipChoice value={stars} onChange={setStars} options={[0, 1, 2, 3, 5].map((n) => ({ id: n, label: n ? '⭐'.repeat(Math.min(n, 3)) + (n > 3 ? `×${n}` : '') : 'Ninguna' }))} />
+          </Field>
+        )}
         <Field label="Ícono" group>
           <EmojiGrid options={TASK_ICONS} value={icon} onChange={setIcon} />
         </Field>

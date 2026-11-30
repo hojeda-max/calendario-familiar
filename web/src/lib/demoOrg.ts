@@ -1,5 +1,5 @@
 // Datos de ejemplo de la etapa 2 para el modo demostración (viven solo en este navegador).
-import type { PhotosData, MealsData, ShoppingData, SpecialData, TasksData } from './types';
+import type { PhotosData, MealsData, RoutinesData, ShoppingData, SpecialData, TasksData } from './types';
 import { addDays, localDate } from './time';
 
 const TZ = 'America/Argentina/Buenos_Aires';
@@ -74,6 +74,7 @@ export function demoOrg(key: string): unknown {
     };
     return data;
   }
+  if (key === 'routines') return demoRoutines(today);
   if (key === 'photos') return demoPhotos();
   return undefined;
 }
@@ -107,5 +108,40 @@ function demoPhotos(): PhotosData {
       id: `demo${i}`, album_id: i % 2 ? 'a2' : 'a1', width: 1600, height: 1000, caption: captions[i], in_frame: true, taken_at: null,
       uploaded_by: 'Demostración', created_at: new Date(now - i * 864e5).toISOString(), demoSrc: svg(p, i),
     })),
+  };
+}
+
+/** Rutinas de Magnolia (integrante 3) con algunas estrellas ganadas. */
+function demoRoutines(today: string): RoutinesData {
+  const all = [1, 2, 3, 4, 5, 6, 7];
+  const st = (id: string, routine_id: string, title: string, icon: string, sort: number, stars = 1) => ({ id, routine_id, title, icon, stars, sort });
+  const at = new Date().toISOString();
+  return {
+    today,
+    routines: [
+      { id: 'r1', member_id: 3, title: 'Rutina de la mañana', icon: '☀️', period: 'morning', days: all, bonus: 2, sort: 0, active: true },
+      { id: 'r2', member_id: 3, title: 'Rutina de la noche', icon: '🌙', period: 'night', days: all, bonus: 2, sort: 1, active: true },
+    ],
+    steps: [
+      st('s1', 'r1', 'Levantarse', '🛏️', 0), st('s2', 'r1', 'Lavarse la cara', '🧼', 1), st('s3', 'r1', 'Vestirse', '👕', 2),
+      st('s4', 'r1', 'Desayunar', '🥣', 3), st('s5', 'r1', 'Lavarse los dientes', '🪥', 4),
+      st('s6', 'r2', 'Guardar los juguetes', '🧸', 0), st('s7', 'r2', 'Bañarse', '🛁', 1), st('s8', 'r2', 'Ponerse el pijama', '🩳', 2),
+      st('s9', 'r2', 'Lavarse los dientes', '🪥', 3), st('s10', 'r2', 'Leer un cuento', '📖', 4),
+    ],
+    checks: [
+      { step_id: 's1', routine_id: 'r1', day: today, done_at: at, done_by: 'Demostración' },
+      { step_id: 's2', routine_id: 'r1', day: today, done_at: at, done_by: 'Demostración' },
+    ],
+    stars: [{ member_id: 3, balance: 23, week: 18 }],
+    log: [
+      { id: 'd1', member_id: 3, delta: 1, reason: 'Lavarse la cara', icon: '🧼', source: 'step', day: today, created_at: at, created_by: 'Demostración' },
+      { id: 'd2', member_id: 3, delta: 1, reason: 'Levantarse', icon: '🛏️', source: 'step', day: today, created_at: at, created_by: 'Demostración' },
+      { id: 'd3', member_id: 3, delta: 2, reason: 'Rutina de la noche completa', icon: '🌙', source: 'routine', day: addDays(today, -1), created_at: at, created_by: 'Demostración' },
+    ],
+    rewards: [
+      { id: 'w1', member_id: null, title: 'Elegir la película', icon: '🎬', cost: 10, sort: 0, active: true },
+      { id: 'w2', member_id: 3, title: 'Helado', icon: '🍦', cost: 15, sort: 1, active: true },
+      { id: 'w3', member_id: 3, title: 'Salida a la plaza', icon: '🛝', cost: 25, sort: 2, active: true },
+    ],
   };
 }

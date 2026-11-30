@@ -46,14 +46,15 @@ async function load(key: string, path: string, version: string) {
 }
 
 /** Lee un recurso (`key` identifica la caché, `path` la URL). Se refresca solo. */
-export function useOrg<T>(key: string, path: string, enabled = true): T | undefined {
+/** `extra` fuerza una relectura cuando cambia (por ejemplo, el día). */
+export function useOrg<T>(key: string, path: string, enabled = true, extra = ''): T | undefined {
   const demo = useStore((s) => s.demo);
   // Las fechas especiales incluyen feriados que vienen de Google: también se releen cuando cambian los calendarios.
   const orgVersion = useStore((s) => s.orgVersion);
   const calVersion = useStore((s) => (key === 'special' ? (s.boot?.version ?? 0) : 0));
   // Las fotos tienen su propio contador (subir una foto no hace releer las tareas).
   const photoVersion = useStore((s) => (key === 'photos' ? s.photoVersion : 0));
-  const version = key === 'photos' ? `p${photoVersion}` : `${orgVersion}:${calVersion}`;
+  const version = key === 'photos' ? `p${photoVersion}` : `${orgVersion}:${calVersion}${extra ? ':' + extra : ''}`;
   const data = useSyncExternalStore(
     (l) => {
       listeners.add(l);

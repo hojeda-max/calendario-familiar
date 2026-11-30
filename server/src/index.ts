@@ -11,6 +11,10 @@ import { authHook, authRoutes } from './auth.js';
 import { apiRoutes } from './api.js';
 import { eventRoutes } from './events.js';
 import { orgRoutes } from './org.js';
+import { routineRoutes } from './routines.js';
+import { assistantRoutes } from './assistant.js';
+import { startAutomations } from './automations.js';
+import { checkAiKey } from './ai.js';
 import { photoRoutes } from './photos.js';
 import { deviceRoutes } from './devices.js';
 import { bucketConfigured, checkStorage } from './storage.js';
@@ -32,7 +36,7 @@ app.addHook('onSend', async (req, reply, payload) => {
   reply.header('x-content-type-options', 'nosniff');
   reply.header('referrer-policy', 'same-origin');
   reply.header('x-frame-options', 'DENY');
-  reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+  reply.header('permissions-policy', 'camera=(), microphone=(self), geolocation=()');
   if (config.isProd) reply.header('strict-transport-security', 'max-age=31536000');
   if (req.url.startsWith('/api/') && !reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
   else if (!req.url.startsWith('/assets/')) {
@@ -49,6 +53,8 @@ await authRoutes(app);
 await apiRoutes(app);
 await eventRoutes(app);
 await orgRoutes(app);
+await routineRoutes(app);
+await assistantRoutes(app);
 await photoRoutes(app);
 await deviceRoutes(app);
 
@@ -75,6 +81,8 @@ await seed();
 await app.listen({ port: config.port, host: '0.0.0.0' });
 console.log(`Calendario familiar escuchando en ${config.port} · Google ${googleConfigured() ? 'configurado' : 'SIN configurar'}`);
 if (googleConfigured()) startScheduler();
+startAutomations();
+checkAiKey();
 checkStorage().then(() => console.log(`Fotos: ${bucketConfigured() ? 'bucket' : 'base de datos'}`));
 
 const shutdown = async () => {

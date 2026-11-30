@@ -15,10 +15,32 @@ export interface Settings {
   syncIntervalSec: number;
   dayStart: string;
   nightStart: string;
-  modules: { tasks: boolean; shopping: boolean; meals: boolean; special: boolean; routines: boolean; photos: boolean };
+  modules: { tasks: boolean; shopping: boolean; meals: boolean; special: boolean; routines: boolean; photos: boolean; assistant: boolean };
   showWeather: boolean;
-  widgets: { countdowns: boolean; holidays: boolean; meals: boolean; tasks: boolean };
+  widgets: { countdowns: boolean; holidays: boolean; meals: boolean; tasks: boolean; routines: boolean; summary: boolean };
   frame: FrameSettings;
+  stars: StarSettings;
+  automations: AutomationSettings;
+}
+
+export interface StarSettings {
+  weeklyGoals: Record<string, number>;
+  goalBonus: number;
+  speak: boolean;
+}
+export interface AutomationSettings {
+  routinePrompt: boolean;
+  morningTime: string;
+  nightTime: string;
+  dailySummary: boolean;
+  summaryTime: string;
+  summarySpeak: boolean;
+  shoppingFromMenu: boolean;
+  shoppingDay: number;
+  shoppingTime: string;
+  birthdayTasks: boolean;
+  birthdayDays: number;
+  overlapWarning: boolean;
 }
 
 export interface FrameSettings {
@@ -74,6 +96,8 @@ export interface Bootstrap {
   googleConfigured: boolean;
   device?: { display: Record<string, unknown> | null; rev: number };
   photoStorage?: 'bucket' | 'database';
+  ai?: boolean;
+  aiStatus?: 'none' | 'unchecked' | 'ok' | 'invalid' | 'error';
 }
 
 export interface CalEvent {
@@ -146,6 +170,7 @@ export interface Task {
   status: 'open' | 'done';
   completed_at: string | null;
   updated_at?: string;
+  stars?: number;
 }
 export interface TaskLog {
   id: number | string;
@@ -156,6 +181,7 @@ export interface TaskLog {
   due_date: string | null;
   done_at: string;
   done_by: string | null;
+  stars?: number;
 }
 export interface TasksData {
   tasks: Task[];
@@ -248,4 +274,62 @@ export interface Photo {
 export interface PhotosData {
   albums: PhotoAlbum[];
   photos: Photo[];
+}
+
+// ---------- Etapa 4 ----------
+export type RoutinePeriod = 'morning' | 'afternoon' | 'night' | 'any';
+export interface Routine {
+  id: string;
+  member_id: number | null;
+  title: string;
+  icon: string | null;
+  period: RoutinePeriod;
+  days: number[]; // 1 = lunes … 7 = domingo
+  bonus: number;
+  sort: number;
+  active: boolean;
+}
+export interface RoutineStep {
+  id: string;
+  routine_id: string;
+  title: string;
+  icon: string | null;
+  stars: number;
+  sort: number;
+}
+export interface RoutineCheck {
+  step_id: string;
+  routine_id: string;
+  day: string;
+  done_at: string;
+  done_by: string | null;
+}
+export interface StarEntry {
+  id: number | string;
+  member_id: number;
+  delta: number;
+  reason: string;
+  icon: string | null;
+  source: 'step' | 'routine' | 'task' | 'goal' | 'manual' | 'reward';
+  day: string;
+  created_at: string;
+  created_by: string | null;
+}
+export interface Reward {
+  id: string;
+  member_id: number | null;
+  title: string;
+  icon: string | null;
+  cost: number;
+  sort: number;
+  active: boolean;
+}
+export interface RoutinesData {
+  today: string;
+  routines: Routine[];
+  steps: RoutineStep[];
+  checks: RoutineCheck[];
+  stars: { member_id: number; balance: number; week: number }[];
+  log: StarEntry[];
+  rewards: Reward[];
 }

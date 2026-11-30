@@ -8,6 +8,7 @@ import { requireAuth } from './auth.js';
 import { getSettings } from './settings.js';
 import { addDays, localDate } from './tz.js';
 import { HttpError } from './errors.js';
+import { award, unaward } from './routines.js';
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{3,64}$/);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -57,6 +58,8 @@ const taskInput = z.object({
   dueDate: date.nullable().optional(),
   priority: z.number().int().min(0).max(2).default(1),
   repeat: z.enum(REPEATS).default('none'),
+  // Etapa 4: estrellas que suma al responsable cuando la completa (0 = ninguna).
+  stars: z.number().int().min(0).max(20).default(0),
 });
 
 const listInput = z.object({ name: z.string().trim().min(1).max(60), icon: emoji, sort: z.number().int().optional() });
@@ -100,7 +103,7 @@ async function memberOk(memberId: number | null | undefined) {
   return rowCount ? memberId : null;
 }
 
-const TASK_COLS = `id, title, description, icon, member_id, to_char(due_date,'YYYY-MM-DD') AS due_date, priority, repeat, status, completed_at, updated_at`;
+const TASK_COLS = `id, title, description, icon, member_id, to_char(due_date,'YYYY-MM-DD') AS due_date, priority, repeat, status, completed_at, updated_at, stars`;
 
 export async function orgRoutes(app: FastifyInstance) {
   const auth = { preHandler: requireAuth };
@@ -113,7 +116,7 @@ export async function orgRoutes(app: FastifyInstance) {
   app.get('/api/tasks', auth, async () => {
     const [tasks, log] = await Promise.all([
       q(`SELECT ${TASK_COLS} FROM tasks ORDER BY status, due_date NULLS LAST, priority DESC, created_at`),
-      q(`SELECT id, task_id, title, icon, member_id, to_char(due_date,'YYYY-MM-DD') AS due_date, done_at, done_by FROM task_log ORDER BY done_at DESC LIMIT 200`),
+      q(`SELECT id, task_id, title, icon, member_id, to_char(due_date,'YYYY-MM-DD') AS due_date, done_at, done_by, stars FROM task_log ORDER BY done_at DESC LIMIT 200`),
     ]);
     return { tasks: tasks.rows, log: log.rows };
   });
@@ -126,11 +129,11 @@ export async function orgRoutes(app: FastifyInstance) {
     // Una tarea repetitiva necesita una fecha de referencia: si no tiene, arranca hoy.
     const due = t.dueDate ?? (t.repeat !== 'none' ? await today() : null);
     const { rows } = await q(
-      `INSERT INTO tasks (id, title, description, icon, member_id, due_date, priority, repeat)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-       ON CONFLICT (id) DO UPDATE SET title=$2, description=$3, icon=$4, member_id=$5, due_date=$6, priority=$7, repeat=$8, updated_at=now()
+      `INSERT INTO tasks (id, title, description, icon, member_id, due_date, priority, repeat, stars)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       ON CONFLICT (id) DO UPDATE SET title=$2, description=$3, icon=$4, member_id=$5, due_date=$6, priority=$7, repeat=$8, stars=$9, updated_at=now()
        RETURNING ${TASK_COLS}`,
-      [p.id, t.title, t.description, t.icon ?? null, memberId, due, t.priority, t.repeat],
+      [p.id, t.title, t.description, t.icon ?? null, memberId, due, t.priority, t.repeat, t.stars],
     );
     return changed(rows[0]);
   });
@@ -146,9 +149,12 @@ export async function orgRoutes(app: FastifyInstance) {
       if (!t) throw new HttpError(404, 'La tarea ya no existe');
       if (t.status === 'done') return t; // reintento de un envío sin conexión: no se duplica
       if (t.repeat !== 'none' && b.due && t.due_date && b.due !== t.due_date) return t;
-      await c.query(`INSERT INTO task_log (task_id, title, icon, member_id, due_date, done_by) VALUES ($1,$2,$3,$4,$5,$6)`, [
-        t.id, t.title, t.icon, t.member_id, t.due_date, who(req),
+      const ins = await c.query(`INSERT INTO task_log (task_id, title, icon, member_id, due_date, done_by, stars) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [
+        t.id, t.title, t.icon, t.member_id, t.due_date, who(req), t.member_id ? t.stars : 0,
       ]);
+      if (t.member_id && t.stars > 0) {
+        await award(c, { memberId: t.member_id, delta: t.stars, reason: t.title, icon: t.icon ?? '✅', source: 'task', ref: `task:${ins.rows[0].id}`, day: td, by: who(req) });
+      }
       const upd =
         t.repeat !== 'none'
           ? await c.query(`UPDATE tasks SET due_date = $2, completed_at = now(), updated_at = now() WHERE id = $1 RETURNING ${TASK_COLS}`, [
@@ -168,8 +174,10 @@ export async function orgRoutes(app: FastifyInstance) {
       const t = rows[0];
       if (!t) throw new HttpError(404, 'La tarea ya no existe');
       if (t.repeat === 'none' && t.status === 'open') return t;
-      const last = await c.query(`DELETE FROM task_log WHERE id = (SELECT id FROM task_log WHERE task_id = $1 ORDER BY done_at DESC LIMIT 1) RETURNING to_char(due_date,'YYYY-MM-DD') AS due_date`, [t.id]);
+      const last = await c.query(`DELETE FROM task_log WHERE id = (SELECT id FROM task_log WHERE task_id = $1 ORDER BY done_at DESC LIMIT 1) RETURNING id, member_id, to_char(due_date,'YYYY-MM-DD') AS due_date, to_char(done_at AT TIME ZONE $2,'YYYY-MM-DD') AS done_day`, [t.id, (await getSettings()).timeZone]);
       const prevDue = last.rows[0]?.due_date ?? t.due_date;
+      const l = last.rows[0];
+      if (l?.member_id) await unaward(c, [`task:${l.id}`], l.member_id, l.done_day);
       const upd = await c.query(
         `UPDATE tasks SET status = 'open', completed_at = NULL, due_date = CASE WHEN repeat <> 'none' THEN $2::date ELSE due_date END, updated_at = now()
           WHERE id = $1 RETURNING ${TASK_COLS}`,

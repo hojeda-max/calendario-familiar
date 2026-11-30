@@ -8,6 +8,7 @@
     "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@fastify/cookie": "^11.1.5",
     "@fastify/static": "^11.0.0",
     "aws4fetch": "^1.0.20",
