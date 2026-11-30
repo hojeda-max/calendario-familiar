@@ -59,6 +59,8 @@ before(async () => {
   // Mismo evento compartido en dos calendarios (invitación): mismo iCalUID.
   google.put('julieta@gmail.com', { id: 'cena', iCalUID: 'cena@x', summary: 'Cena', start: { dateTime: '2026-12-04T21:00:00-03:00' }, end: { dateTime: '2026-12-04T23:00:00-03:00' } });
   google.put('hernan@gmail.com', { id: 'cena-h', iCalUID: 'cena@x', summary: 'Cena', start: { dateTime: '2026-12-04T21:00:00-03:00' }, end: { dateTime: '2026-12-04T23:00:00-03:00' } });
+  // Invitación de otra persona (sin guestsCanModify): se importa como no editable.
+  google.put('hernan@gmail.com', { id: 'reunion-ajena', summary: 'Reunión ajena', start: { dateTime: '2026-12-02T10:00:00-03:00' }, end: { dateTime: '2026-12-02T11:00:00-03:00' }, organizer: { email: 'otro@x.com' } });
   google.put('feriados', { id: 'inmaculada', summary: 'Inmaculada Concepción', start: { date: '2026-12-08' }, end: { date: '2026-12-09' }, organizer: { email: 'feriados' } });
   await google.start(MOCK);
 
@@ -148,6 +150,7 @@ test('habilitar calendarios importa los eventos (incluye recurrentes y excepcion
   assert.equal(viaje.end_date, '2026-12-06');
   const feriado = evs.find((e) => e.summary === 'Inmaculada Concepción');
   assert.equal(feriado.editable, false, 'los calendarios de solo lectura no son editables');
+  assert.equal(evs.find((e) => e.summary === 'Reunión ajena').editable, false, 'las invitaciones de otros no son editables');
   // El evento compartido existe en ambos calendarios con el mismo iCalUID (el frontend lo muestra una vez).
   assert.equal(evs.filter((e) => e.ical_uid === 'cena@x').length, 2);
 });

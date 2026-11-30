@@ -45,7 +45,7 @@ function toRow(cal: CalendarRow, ev: any, tz: string) {
     startAt = parseDateTime(ev.start.dateTime, ev.start.timeZone ?? tz);
     endAt = parseDateTime(ev.end?.dateTime ?? ev.start.dateTime, ev.end?.timeZone ?? ev.start.timeZone ?? tz);
   }
-  const organizerOk = !ev.organizer || ev.organizer.self || ev.guestsCanModify;
+  const organizerOk = !ev.organizer || Boolean(ev.organizer.self) || Boolean(ev.guestsCanModify);
   return {
     google_id: ev.id,
     ical_uid: ev.iCalUID ?? null,
@@ -63,7 +63,7 @@ function toRow(cal: CalendarRow, ev: any, tz: string) {
     original_start: ev.originalStartTime ? ev.originalStartTime.dateTime ?? ev.originalStartTime.date : null,
     etag: ev.etag ?? null,
     html_link: ev.htmlLink ?? null,
-    editable: writable(cal.access_role) && organizerOk && !ev.locked,
+    editable: Boolean(writable(cal.access_role) && organizerOk && !ev.locked),
     reminders: ev.reminders ?? null,
     time_zone: ev.start?.timeZone ?? null,
     updated: ev.updated ? new Date(ev.updated) : null,
