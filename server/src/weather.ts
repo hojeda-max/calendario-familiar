@@ -3,9 +3,20 @@
 const TTL = 20 * 60_000;
 let cache: { key: string; at: number; data: unknown } | null = null;
 
+let refreshing: Promise<unknown> | null = null;
+
 export async function getWeather(lat: number, lon: number, tz: string) {
   const key = `${lat},${lon},${tz}`;
-  if (cache && cache.key === key && Date.now() - cache.at < TTL) return cache.data;
+  // Hasta 1 hora de antigüedad se responde al instante; si es más viejo (p. ej., a la mañana), se espera el dato nuevo.
+  if (cache && cache.key === key && Date.now() - cache.at < 60 * 60_000) {
+    // Dato vencido: se devuelve al instante y se actualiza en segundo plano (nadie espera a Open-Meteo).
+    if (Date.now() - cache.at >= TTL && !refreshing) refreshing = fetchWeather(lat, lon, tz, key).finally(() => (refreshing = null));
+    return cache.data;
+  }
+  return fetchWeather(lat, lon, tz, key);
+}
+
+async function fetchWeather(lat: number, lon: number, tz: string, key: string) {
   const base = { latitude: String(lat), longitude: String(lon), timezone: tz };
   const full = new URLSearchParams({
     ...base,
@@ -23,9 +34,13 @@ export async function getWeather(lat: number, lon: number, tz: string) {
     forecast_days: '6',
   });
   try {
-    let r = await fetch('https://api.open-meteo.com/v1/forecast?' + full, { signal: AbortSignal.timeout(10_000) });
-    if (!r.ok) r = await fetch('https://api.open-meteo.com/v1/forecast?' + basic, { signal: AbortSignal.timeout(10_000) });
-    if (!r.ok) throw new Error(String(r.status));
+    // En Railway la primera conexión a veces queda colgada: se reintenta antes de pasar a la consulta básica.
+    let r: Response | null = null;
+    for (const q of [full, full, basic]) {
+      r = await fetch('https://api.open-meteo.com/v1/forecast?' + q, { signal: AbortSignal.timeout(5_000) }).catch(() => null);
+      if (r?.ok) break;
+    }
+    if (!r?.ok) throw new Error(String(r?.status ?? 'sin respuesta'));
     const j: any = await r.json();
     const data = {
       current: {
