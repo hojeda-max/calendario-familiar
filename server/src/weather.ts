@@ -7,7 +7,8 @@ let refreshing: Promise<unknown> | null = null;
 
 export async function getWeather(lat: number, lon: number, tz: string) {
   const key = `${lat},${lon},${tz}`;
-  if (cache && cache.key === key) {
+  // Hasta 1 hora de antigüedad se responde al instante; si es más viejo (p. ej., a la mañana), se espera el dato nuevo.
+  if (cache && cache.key === key && Date.now() - cache.at < 60 * 60_000) {
     // Dato vencido: se devuelve al instante y se actualiza en segundo plano (nadie espera a Open-Meteo).
     if (Date.now() - cache.at >= TTL && !refreshing) refreshing = fetchWeather(lat, lon, tz, key).finally(() => (refreshing = null));
     return cache.data;
