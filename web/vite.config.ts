@@ -29,6 +29,18 @@ export default defineConfig({
         orientation: 'any',
         background_color: '#f6f1ea',
         theme_color: '#f6f1ea',
+        // Android: aparece en "Compartir" para mandar notas de voz, capturas o textos y agendarlos.
+        share_target: {
+          action: '/compartir',
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: {
+            title: 'title',
+            text: 'text',
+            url: 'url',
+            files: [{ name: 'file', accept: ['audio/*', 'image/*', '.opus', '.ogg', '.m4a', '.mp3', '.aac'] }],
+          },
+        },
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -38,6 +50,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png}', '**/nunito-latin-*.woff2'],
         navigateFallback: '/index.html',
+        importScripts: ['share-target.js'],
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
         // Fotos del marco: se guardan en el dispositivo para mostrarlas sin conexión (las más usadas).

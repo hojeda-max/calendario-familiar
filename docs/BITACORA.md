@@ -169,6 +169,18 @@
   tocados en la tablet, celebración, canje, frase → borrador → Google Calendar del integrante, captura → IA →
   evento con lugar, asistente y apertura automática de Rutinas a la hora indicada. Capturas en la carpeta etapa4.
 
+### Audios de voz (30/11/2026, aprobado: OpenAI)
+- **"Desde un audio"** en "Agendar con una frase": se elige una nota de voz (por ejemplo, de WhatsApp: .opus, o
+  .m4a, .mp3, .wav, .webm). El servidor la pasa a texto con OpenAI (`gpt-4o-mini-transcribe`, en español y con los
+  nombres de la familia como pista), sin guardarla, y la IA arma el borrador para confirmar.
+- **Compartir a la app (Android)**: con la app instalada, en WhatsApp se mantiene apretada la nota de voz →
+  Compartir → Calendario. Se abre el Asistente con el borrador. También sirve para capturas y textos. En iPhone/iPad
+  no existe esa opción para apps web: se guarda el audio en Archivos y se elige con "Desde un audio".
+- **Grabar en la tablet**: si el navegador no tiene dictado propio (el WebView de Fully Kiosk), el micrófono graba y
+  el servidor lo pasa a texto. Si lo tiene (Chrome, Safari), sigue el dictado en vivo gratis.
+- Pruebas: `test/audio.test.ts` (OpenAI simulado: formatos, tope diario, sin clave, clave inválida, compartir) y
+  `test/e2e-stage4.ts` (nota de voz, compartir con el service worker, grabar sin dictado).
+
 ### Pendiente / ideas
 - El dictado por voz depende del navegador: funciona en Chrome (Android y computadora) y Safari; en el WebView de
   Fully Kiosk puede no estar disponible (se escribe la frase).

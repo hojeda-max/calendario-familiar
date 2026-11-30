@@ -77,8 +77,9 @@ En la tablet (o a distancia desde el celular: Configuración → Usuarios y disp
   se escucha, instalá o activá "Servicios de voz de Google" (Ajustes → Texto a voz) y subí el volumen multimedia.
   En Fully Kiosk, dejá activado "Enable Text To Speech"/"Autoplay audio".
 - El **dictado** ("Agendar con una frase" → micrófono) usa el reconocimiento del navegador: funciona en Chrome y en
-  Safari; en el WebView de Fully Kiosk puede no estar disponible (en ese caso se escribe la frase o se dicta desde
-  el celular).
+  Safari. En el WebView de Fully Kiosk, si está la clave de OpenAI, el micrófono **graba** (tocar ■ al terminar) y
+  el servidor lo pasa a texto; hay que permitir el micrófono en Fully (Web Content Settings → Enable Microphone
+  Access).
 - A la hora de la rutina de la mañana o de la noche, si falta completarla, la tablet se despierta y abre Rutinas
   sola. Los horarios se cambian en Configuración → Rutinas y asistente.
 

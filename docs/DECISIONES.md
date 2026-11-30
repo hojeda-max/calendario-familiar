@@ -159,3 +159,11 @@ una marca en `meta` para que cada una pase una sola vez.
 ### 2026-11-30 · Micrófono permitido solo para la propia app
 `Permissions-Policy: microphone=(self)` para el dictado con el reconocimiento de voz del navegador (gratis). Cámara y
 ubicación siguen bloqueadas.
+
+### 2026-11-30 · Notas de voz con OpenAI (aprobado por la familia)
+Claude no recibe audio, así que las notas de voz se pasan a texto con `gpt-4o-mini-transcribe` de OpenAI (~0,003
+USD por minuto) y después se interpretan como cualquier texto. Se eligió frente a Whisper en el dispositivo (gratis,
+pero ~80 MB de descarga y lento en la tablet) y a Google Speech-to-Text (requiere activar facturación en Google
+Cloud). El audio va directo del navegador al servidor y a OpenAI; no se guarda. Tope de 100 audios por día. El
+destino "Compartir" (Web Share Target) lo atiende el service worker, que guarda el archivo un momento en el
+dispositivo y abre el Asistente; si el service worker aún no está activo, el servidor responde con el Asistente vacío.

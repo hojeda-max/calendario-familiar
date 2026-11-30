@@ -98,6 +98,9 @@ export interface Bootstrap {
   photoStorage?: 'bucket' | 'database';
   ai?: boolean;
   aiStatus?: 'none' | 'unchecked' | 'ok' | 'invalid' | 'error';
+  /** Audios de voz → texto (OpenAI) disponible. */
+  transcribe?: boolean;
+  transcribeStatus?: 'none' | 'unchecked' | 'ok' | 'invalid' | 'error';
 }
 
 export interface CalEvent {

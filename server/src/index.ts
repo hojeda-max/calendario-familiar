@@ -15,6 +15,7 @@ import { routineRoutes } from './routines.js';
 import { assistantRoutes } from './assistant.js';
 import { startAutomations } from './automations.js';
 import { checkAiKey } from './ai.js';
+import { checkTranscribeKey, shareFallbackRoutes, transcribeRoutes } from './transcribe.js';
 import { photoRoutes } from './photos.js';
 import { deviceRoutes } from './devices.js';
 import { bucketConfigured, checkStorage } from './storage.js';
@@ -55,6 +56,8 @@ await eventRoutes(app);
 await orgRoutes(app);
 await routineRoutes(app);
 await assistantRoutes(app);
+await app.register(transcribeRoutes);
+await app.register(shareFallbackRoutes);
 await photoRoutes(app);
 await deviceRoutes(app);
 
@@ -83,6 +86,7 @@ console.log(`Calendario familiar escuchando en ${config.port} · Google ${google
 if (googleConfigured()) startScheduler();
 startAutomations();
 checkAiKey();
+checkTranscribeKey();
 checkStorage().then(() => console.log(`Fotos: ${bucketConfigured() ? 'bucket' : 'base de datos'}`));
 
 const shutdown = async () => {

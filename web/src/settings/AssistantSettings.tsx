@@ -29,6 +29,14 @@ const AI_TEXT: Record<string, string> = {
   error: 'Configurada, pero no se pudo verificar al arrancar (sin conexión con el servicio). Se vuelve a intentar al usarla.',
 };
 
+const AUDIO_TEXT: Record<string, string> = {
+  ok: 'Activados con OpenAI: en "Agendar con una frase" se puede elegir un audio, y en Android compartir una nota de voz de WhatsApp a la app. Cuesta ~0,003 USD por minuto de audio, con un tope de 100 audios por día.',
+  unchecked: 'Configurados; se verifican al arrancar el servidor.',
+  invalid: 'La clave de OpenAI no es válida. Creá una nueva en platform.openai.com → API keys y reemplazala en la variable OPENAI_API_KEY de Railway.',
+  error: 'Configurados, pero no se pudo verificar la clave al arrancar (sin conexión con el servicio).',
+  none: 'No activados (falta la variable OPENAI_API_KEY en Railway). El dictado en vivo sigue funcionando gratis.',
+};
+
 export function AssistantSettings() {
   const boot = useStore((s) => s.boot)!;
   const demo = useStore((s) => s.demo);
@@ -85,6 +93,8 @@ export function AssistantSettings() {
       <Card>
         <div className="mb-1 text-lg font-bold">Inteligencia artificial</div>
         <p className={boot.aiStatus === 'invalid' ? 'font-bold text-danger' : 'text-ink-2'}>{AI_TEXT[boot.aiStatus ?? 'none']}</p>
+        <div className="mb-1 mt-3 text-lg font-bold">Audios de voz</div>
+        <p className={boot.transcribeStatus === 'invalid' ? 'font-bold text-danger' : 'text-ink-2'}>{AUDIO_TEXT[boot.transcribeStatus ?? 'none']}</p>
       </Card>
 
       <Card>
