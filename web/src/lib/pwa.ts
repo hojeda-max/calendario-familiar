@@ -8,6 +8,7 @@ let updateReady = false;
 let doUpdate: ((reload?: boolean) => Promise<void>) | null = null;
 const ls = new Set<() => void>();
 let lastInteraction = Date.now();
+const loadedAt = Date.now();
 ['pointerdown', 'keydown'].forEach((e) => window.addEventListener(e, () => (lastInteraction = Date.now()), { passive: true }));
 
 export function setupPWA() {
@@ -15,12 +16,18 @@ export function setupPWA() {
   doUpdate = registerSW({
     immediate: true,
     onNeedRefresh() {
+      // Recién abierta o recargada (nadie está a mitad de algo): se aplica sin preguntar.
+      if (Date.now() - loadedAt < 20_000 && !document.querySelector('[role=dialog]')) return applyUpdate();
       updateReady = true;
       ls.forEach((l) => l());
     },
     onRegisteredSW(_url, reg) {
-      // Buscar versiones nuevas cada hora.
-      if (reg) setInterval(() => reg.update().catch(() => {}), 60 * 60_000);
+      if (!reg) return;
+      // Buscar versiones nuevas cada hora y cada vez que se vuelve a la app.
+      setInterval(() => reg.update().catch(() => {}), 60 * 60_000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      });
     },
   });
   // Aplicación automática si hay una versión nueva y nadie usa la pantalla hace 10 minutos.

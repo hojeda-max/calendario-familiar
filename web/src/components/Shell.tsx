@@ -3,6 +3,7 @@ import { CalendarDays, CheckSquare, Home, Image, Settings, ShoppingCart, Sparkle
 import { navigate, usePath } from '../lib/router';
 import { forceSync, useStore } from '../lib/store';
 import { useMedia, useMinute } from '../lib/hooks';
+import { applyUpdate, useUpdateAvailable } from '../lib/pwa';
 import { fmtLongDate, fmtShortDate, localDate, localTime } from '../lib/time';
 import { Sheet } from './ui';
 import { useWeather, WeatherForecast, WeatherNow } from './Weather';
@@ -73,6 +74,7 @@ function Header() {
   const weather = useWeather();
   const [wOpen, setWOpen] = useState(false);
   const compactWeather = useMedia('(max-width: 640px), (max-height: 560px)');
+  const update = useUpdateAvailable();
   return (
     <header className="safe-top flex items-center gap-4 px-4 pb-1 pt-2 sm:px-6 sm:pt-3 short:gap-3 short:pb-0.5 short:pt-1">
       <div className="min-w-0 flex-1">
@@ -94,6 +96,11 @@ function Header() {
         {weather?.current && (
           <button onClick={() => setWOpen(true)} className="rounded-2xl px-2 py-1 active:bg-surface-2" aria-label="Ver pronóstico">
             <WeatherNow w={weather} compact={compactWeather} />
+          </button>
+        )}
+        {update && (
+          <button onClick={applyUpdate} className="min-h-10 whitespace-nowrap rounded-full bg-accent px-4 text-sm font-bold text-accent-ink active:scale-95">
+            Actualizar app
           </button>
         )}
         <SyncIndicator />
