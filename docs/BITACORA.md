@@ -63,6 +63,10 @@
   envían al volver (con ids generados en el dispositivo, sin duplicar).
 - Celular: el menú inferior suma "Más" para los módulos que no entran (Menú, Fechas, Rutinas, Fotos).
 - Respaldo descargable ahora incluye tareas, historial, compras, menú y fechas.
+- 30/11: las **Fechas** (cumpleaños con la edad, aniversarios, viajes, vacaciones…) aparecen solas en todas las
+  vistas del calendario como eventos de todo el día, con el color del integrante. Al tocarlas se abre su ficha
+  para editarlas. No se escriben en Google; si una fecha se creó con "Destacar con cuenta regresiva" desde un
+  evento, no se repite. Respeta el filtro por integrante y se apaga junto con el módulo Fechas.
 
 ### Verificado
 - 9 pruebas nuevas del servidor (`test/org.test.ts`): tareas (repetitivas, reintentos sin duplicar, reabrir),

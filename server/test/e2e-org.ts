@@ -194,6 +194,20 @@ try {
   await tablet.screenshot({ path: `${OUT}/fechas-tablet.png` });
   console.log('✔ fechas: cumpleaños con edad y cuenta regresiva');
 
+  // Las fechas también aparecen en el calendario (vista Agenda: próximos 30 días), con la edad.
+  await tablet.goto(BASE + '/calendario');
+  await tablet.getByRole('button', { name: 'Agenda', exact: true }).click();
+  const bdayYear = new Date(Date.parse(today + 'T12:00:00Z') + 18 * 864e5).getUTCFullYear() - 2022;
+  await tablet.getByText(`Cumple de Magnolia (${bdayYear})`, { exact: false }).first().waitFor();
+  await tablet.waitForTimeout(300);
+  await tablet.screenshot({ path: `${OUT}/fechas-en-calendario-tablet.png` });
+  // (sin calendarios de Google en la prueba hay un aviso encima: se usa dispatchEvent)
+  await tablet.getByText('Cumple de Magnolia (', { exact: false }).first().dispatchEvent('click');
+  await tablet.getByRole('dialog').getByPlaceholder(/Cumple de Magnolia/).waitFor();
+  await tablet.keyboard.press('Escape');
+  await tablet.getByRole('button', { name: 'Semana', exact: true }).click();
+  console.log('✔ calendario: muestra las fechas especiales y abre su ficha');
+
   // ---- Inicio con widgets ----
   await tablet.goto(BASE + '/');
   await tablet.getByText(/tareas? para hoy/).waitFor();
@@ -217,7 +231,7 @@ try {
   await tablet.getByText('Configuración guardada').waitFor();
 
   await phone.goto(BASE + '/');
-  await phone.getByText('Cumple de Magnolia').waitFor({ timeout: 40000 });
+  await phone.getByText('Cumple de Magnolia', { exact: true }).waitFor({ timeout: 40000 });
   await phone.waitForTimeout(300);
   await phone.screenshot({ path: `${OUT}/inicio-celular.png` });
   await phone.goto(BASE + '/tareas');
