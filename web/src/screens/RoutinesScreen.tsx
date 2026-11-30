@@ -17,7 +17,12 @@ import { ChipChoice, EmojiGrid, EmptyState, ModuleScreen, Segmented, useFastPoll
 
 export const ROUTINES_KEY = 'routines';
 export const ROUTINES_PATH = '/api/routines';
-export const useRoutines = (enabled = true) => useOrg<RoutinesData>(ROUTINES_KEY, ROUTINES_PATH, enabled);
+/** Se relee también al cambiar el día del hogar (el total semanal y "hoy" dependen de la fecha). */
+export function useRoutines(enabled = true) {
+  const tz = useStore((st) => st.boot?.settings.timeZone ?? 'America/Argentina/Buenos_Aires');
+  const day = localDate(useMinute(), tz);
+  return useOrg<RoutinesData>(ROUTINES_KEY, ROUTINES_PATH, enabled, day);
+}
 
 // ---------- Acciones (optimistas, funcionan sin conexión) ----------
 function bumpStars(d: RoutinesData, memberId: number, delta: number, countsForWeek: boolean): RoutinesData['stars'] {
@@ -590,7 +595,7 @@ function StarHistory({ data, member, isDevice, tz, today }: { data: RoutinesData
                 <span className={`tabular text-2xl font-black ${e.delta < 0 ? 'text-danger' : ''}`} style={e.delta > 0 ? { color: 'var(--m-ink)' } : undefined}>
                   {e.delta > 0 ? '+' : ''}{e.delta}
                 </span>
-                {!isDevice && (e.source === 'manual' || e.source === 'reward') && typeof e.id === 'number' && (
+                {!isDevice && (e.source === 'manual' || e.source === 'reward') && !String(e.id).startsWith('tmp-') && (
                   <button className="grid h-11 w-11 place-items-center rounded-full text-ink-3 active:bg-surface-2" onClick={() => undoEntry(e)} aria-label="Deshacer" title="Deshacer">
                     <Undo2 size={20} />
                   </button>

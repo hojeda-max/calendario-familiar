@@ -196,6 +196,15 @@ try {
   if (bal2 !== 1) fail(`el canje no descontó: ${bal2}`);
   step('tablet: canje de premio (quedó 1 ⭐)');
 
+  // Un adulto ve el canje en el historial y puede deshacerlo.
+  await ipad.goto(`${BASE}/rutinas?integrante=${magnolia}`);
+  await ipad.getByRole('tab', { name: /Historial/ }).or(ipad.getByRole('button', { name: /Historial/ })).first().click();
+  await ipad.getByRole('button', { name: 'Deshacer' }).first().click();
+  await ipad.waitForTimeout(1500);
+  const bal3 = (await db.query(`SELECT COALESCE(sum(delta),0)::int n FROM star_log WHERE member_id = $1`, [magnolia])).rows[0].n;
+  if (bal3 !== 9) fail(`deshacer el canje no devolvió las estrellas: ${bal3}`);
+  step('iPad: deshacer el canje desde el historial (vuelve a 9 ⭐)');
+
   // ---- Celular: agendar con una frase ----
   await phone.goto(BASE);
   await api(phone, 'POST', '/api/test/login', { email: 'julieta@test.com', role: 'member' });

@@ -159,6 +159,12 @@ test('rutinas: alta con pasos, marcar (sin duplicar), bonus al completarla y des
   assert.equal((await call(tablet, 'POST', '/api/routines/check', { stepId: 'st-cama', day: fut, done: true })).status, 400);
   assert.equal((await call(tablet, 'POST', '/api/routines/check', { stepId: 'no-existe', day: today, done: true })).status, 404);
 
+  // La tablet marca pasos pero no crea, edita ni borra rutinas.
+  assert.equal((await call(tablet, 'PUT', '/api/routines/r-tablet', { memberId: magnolia, title: 'X', steps: [] })).status, 403);
+  assert.equal((await call(tablet, 'DELETE', '/api/routines/r-manana')).status, 403);
+  assert.equal((await call(member, 'PUT', '/api/routines/r-adulto', { memberId: magnolia, title: 'Tarde', period: 'afternoon', steps: [] })).status, 200);
+  await call(member, 'DELETE', '/api/routines/r-adulto');
+
   // Editar reemplaza los pasos en el orden recibido.
   await call(admin, 'PUT', '/api/routines/r-manana', {
     memberId: magnolia, title: 'Mañana', period: 'morning', bonus: 2,

@@ -127,6 +127,7 @@ export async function routineRoutes(app: FastifyInstance) {
 
   // Alta o edición de una rutina con todos sus pasos (en el orden recibido).
   app.put('/api/routines/:id', auth, async (req) => {
+    notDevice(req);
     const p = z.object({ id }).parse(req.params);
     const b = routineInput.parse(req.body);
     const r = await tx(async (c) => {
@@ -156,6 +157,7 @@ export async function routineRoutes(app: FastifyInstance) {
   });
 
   app.delete('/api/routines/:id', auth, async (req) => {
+    notDevice(req);
     const p = z.object({ id }).parse(req.params);
     await q('DELETE FROM routines WHERE id = $1', [p.id]);
     return changed({ ok: true });
