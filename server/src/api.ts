@@ -5,6 +5,7 @@ import { bumpVersion, getOrgVersion, getPhotoVersion, getVersion, q } from './db
 import { exportOrg } from './org.js';
 import { exportRoutines } from './routines.js';
 import { aiConfigured, aiKeyStatus } from './ai.js';
+import { transcribeConfigured, transcribeStatus } from './transcribe.js';
 import { clearSessionCache, requireAdmin, requireAuth } from './auth.js';
 import { getSettings, saveSettings } from './settings.js';
 import { discoverCalendars, lastSyncAll, syncAll, syncCalendar } from './sync.js';
@@ -52,6 +53,8 @@ export async function apiRoutes(app: FastifyInstance) {
       googleConfigured: googleConfigured(),
       ai: aiConfigured() && aiKeyStatus !== 'invalid',
       aiStatus: aiKeyStatus,
+      transcribe: transcribeConfigured() && transcribeStatus !== 'invalid',
+      transcribeStatus,
       photoStorage: bucketConfigured() ? 'bucket' : 'database',
     };
   });

@@ -9,7 +9,7 @@ import { navigate } from '../lib/router';
 import { useMinute } from '../lib/hooks';
 import { useViewEvents } from '../lib/viewmodel';
 import { api } from '../lib/api';
-import { daySummary, mealFillPlan, overlaps } from '../lib/assistant';
+import { daySummary, mealFillPlan, overlaps, takeShared } from '../lib/assistant';
 import { canDictate, canSpeak, speak, stopSpeaking } from '../lib/speech';
 import { catalogKey, guessCategory } from '../lib/shopping';
 import { addDays, fmtLongDate, hhmm, localDate, minutesOfDay, startOfWeek, zonedToUtc } from '../lib/time';
@@ -53,6 +53,7 @@ export function AssistantScreen() {
   const summary = useDaySummary(day);
   const events = useViewEvents();
   const [quick, setQuick] = useState(false);
+  const [shared, setShared] = useState<{ text: string; file?: File } | null>(null);
   const [form, setForm] = useState<Partial<EventInput> | null>(null);
   const [speaking, setSpeaking] = useState(false);
 
@@ -61,6 +62,16 @@ export function AssistantScreen() {
     loadRange(zonedToUtc(addDays(today, -1), '00:00', tz).toISOString(), zonedToUtc(addDays(today, 15), '00:00', tz).toISOString());
   }, [today]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => stopSpeaking(), []);
+  // Llegó algo compartido desde otra app (nota de voz, captura o texto): se abre directo para agendarlo.
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has('compartir')) return;
+    history.replaceState(history.state, '', '/asistente');
+    takeShared().then((sh) => {
+      if (!sh) return toast('No llegó nada para agendar. Probá compartir de nuevo.', 'info');
+      setShared(sh);
+      setQuick(true);
+    });
+  }, []);
   const ov = useMemo(() => overlaps(events, boot, today, addDays(today, 14)), [events, boot, today]);
 
   return (
@@ -167,9 +178,15 @@ export function AssistantScreen() {
 
       <QuickAdd
         open={quick}
-        onClose={() => setQuick(false)}
+        initialText={shared?.text}
+        initialFile={shared?.file}
+        onClose={() => {
+          setQuick(false);
+          setShared(null);
+        }}
         onAdjust={(d) => {
           setQuick(false);
+          setShared(null);
           setForm(d);
         }}
       />

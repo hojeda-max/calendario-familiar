@@ -8,6 +8,7 @@
 | Open-Meteo (clima) | 1 consulta cada 20 min, compartida por todos los dispositivos | 0 (uso no comercial) |
 | Railway Bucket (fotos, etapa 3) | ~0,6 MB por foto (pantalla + miniatura): 500 fotos ≈ 0,3 GB | 0,015 USD/GB-mes → **< 0,01 USD/mes** |
 | Claude Haiku (IA, etapa 4, opcional) | capturas, invitaciones e ideas de comidas; tope 200 consultas/día | ~0,20 USD/mes con uso familiar normal |
+| OpenAI (notas de voz, opcional) | `gpt-4o-mini-transcribe`, tope 100 audios/día | ~0,003 USD por minuto: 30 audios de 1 min al mes ≈ 0,10 USD |
 | Dominio propio (opcional) | — | ~10–15 USD/año |
 
 **Total estimado: 2 a 5 USD por mes**, que en el plan Hobby de Railway (5 USD/mes con 5 USD de consumo incluido)

@@ -48,8 +48,17 @@ const ai = createServer((req, res) => {
     if (req.url!.startsWith('/v1/models/')) return json(200, { type: 'model', id: 'claude-haiku-5-5', display_name: 'Haiku', created_at: '2026-01-01T00:00:00Z' });
     aiCalls++;
     const body = JSON.parse(Buffer.concat(chunks).toString());
+    const asked = JSON.stringify(body.messages);
     const out = /Sugerís comidas/.test(JSON.stringify(body.system))
       ? { ideas: [{ name: 'Tarta de verduras', emoji: '🥧', slot: 'cena', ingredients: ['tapas de tarta', 'acelga', 'huevos'] }] }
+      : /nataci/i.test(asked)
+      ? {
+          events: [{
+            title: 'Natación', date: addDays(today, 3), endDate: null, allDay: false, startTime: '18:00', endTime: '19:00', memberNames: ['Magnolia'],
+            location: 'Club del barrio', description: null, recurrence: 'none', reminderMinutes: null,
+          }],
+          note: null,
+        }
       : {
           events: [{
             title: 'Cumpleaños de Sofi', date: addDays(today, 5), endDate: null, allDay: false, startTime: '17:00', endTime: '19:30', memberNames: ['Magnolia'],
@@ -60,6 +69,21 @@ const ai = createServer((req, res) => {
     json(200, { id: 'msg', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', stop_sequence: null, content: [{ type: 'text', text: JSON.stringify(out) }], usage: { input_tokens: 1, output_tokens: 1 } });
   });
 }).listen(9394);
+
+// OpenAI simulado: pasa los audios a texto.
+const OAI_KEY = 'sk-proj-e2e';
+let audios = 0;
+const oai = createServer((req, res) => {
+  const chunks: Buffer[] = [];
+  req.on('data', (c) => chunks.push(c));
+  req.on('end', () => {
+    const json = (s: number, b: unknown) => res.writeHead(s, { 'content-type': 'application/json' }).end(JSON.stringify(b));
+    if (req.headers.authorization !== `Bearer ${OAI_KEY}`) return json(401, { error: { message: 'bad key' } });
+    if (req.url!.startsWith('/v1/models/')) return json(200, { id: 'gpt-4o-mini-transcribe', object: 'model' });
+    audios++;
+    json(200, { text: 'Hola, te aviso que Magnolia arranca natación el jueves a las seis de la tarde en el club del barrio.' });
+  });
+}).listen(9395);
 
 const a = new pg.Client({ connectionString: DB.replace('/cal_e2e_stage4', '/postgres') });
 await a.connect();
@@ -72,6 +96,7 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts'], {
     ...process.env, PORT: String(PORT), DATABASE_URL: DB, ALLOW_TEST_LOGIN: '1', NODE_ENV: 'test', GOOGLE_CLIENT_ID: 'x', GOOGLE_CLIENT_SECRET: 'y',
     GOOGLE_API_BASE: 'http://localhost:9393/calendar/v3', GOOGLE_TOKEN_URL: 'http://localhost:9393/token',
     ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: 'http://localhost:9394',
+    OPENAI_API_KEY: OAI_KEY, OPENAI_BASE_URL: 'http://localhost:9395/v1',
   },
   stdio: 'inherit',
 });
@@ -227,7 +252,7 @@ try {
   await phone.getByRole('button', { name: 'Agendar con una frase' }).first().click();
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   writeFileSync('/tmp/cf-invitacion.png', png);
-  await phone.getByRole('dialog').locator('input[type=file]').setInputFiles('/tmp/cf-invitacion.png');
+  await phone.getByRole('dialog').locator('input[aria-label="Elegir una foto o captura"]').setInputFiles('/tmp/cf-invitacion.png');
   await phone.getByRole('dialog').getByLabel('Título').waitFor();
   const t2 = await phone.getByRole('dialog').getByLabel('Título').inputValue();
   if (t2 !== 'Cumpleaños de Sofi') fail('la IA no completó el borrador: ' + t2);
@@ -238,6 +263,103 @@ try {
   const bday = [...g.calendars.get('magnolia@gmail.com')!.events.values()].find((e) => e.summary === 'Cumpleaños de Sofi');
   if (!bday || !bday.location?.includes('Peloteros')) fail('el cumpleaños no llegó con el lugar');
   step(`celular: captura de una invitación → IA → evento con lugar (${aiCalls} consulta a la IA)`);
+
+  // ---- Celular: nota de voz elegida como archivo ----
+  const ogg = Buffer.concat([Buffer.from('OggS'), Buffer.alloc(2000, 1)]);
+  writeFileSync('/tmp/cf-nota-de-voz.opus', ogg);
+  await phone.getByRole('button', { name: 'Agendar con una frase' }).first().click();
+  await phone.getByRole('dialog').locator('input[aria-label="Elegir un audio"]').setInputFiles('/tmp/cf-nota-de-voz.opus');
+  await phone.waitForFunction(() => (document.querySelector('[role=dialog] textarea') as HTMLTextAreaElement)?.value.includes('natación'));
+  await phone.getByRole('dialog').getByLabel('Título').waitFor();
+  const t3 = await phone.getByRole('dialog').getByLabel('Título').inputValue();
+  if (t3 !== 'Natación') fail('el audio no se convirtió en el borrador: ' + t3);
+  await phone.waitForTimeout(900);
+  await phone.screenshot({ path: `${OUT}/audio-celular.png` });
+  await phone.getByRole('button', { name: /^Agendar$/ }).click();
+  await phone.getByText('Agendado: Natación').waitFor();
+  step(`celular: nota de voz (.opus) → texto → IA → borrador "Natación" (${audios} audio)`);
+
+  // ---- Celular: "Compartir" una nota de voz desde WhatsApp (Android) ----
+  // Se simula el envío que hace el sistema al destino de "Compartir" del manifiesto; lo atiende el service worker.
+  await phone.goto(BASE + '/');
+  await phone.waitForFunction(() => navigator.serviceWorker?.controller != null, null, { timeout: 20_000 }).catch(async () => {
+    await phone.reload();
+    await phone.waitForFunction(() => navigator.serviceWorker?.controller != null, null, { timeout: 20_000 });
+  });
+  await phone.evaluate((bytes: number[]) => {
+    const f = document.createElement('form');
+    f.method = 'POST';
+    f.action = '/compartir';
+    f.enctype = 'multipart/form-data';
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.name = 'file';
+    const dt = new DataTransfer();
+    dt.items.add(new File([new Uint8Array(bytes)], 'PTT-20261130-WA0007.opus', { type: 'audio/ogg' }));
+    input.files = dt.files;
+    f.appendChild(input);
+    document.body.appendChild(f);
+    f.submit();
+  }, [...ogg]);
+  await phone.waitForURL(/\/asistente/);
+  await phone.waitForFunction(() => (document.querySelector('[role=dialog] textarea') as HTMLTextAreaElement)?.value.includes('natación'), null, { timeout: 30_000 });
+  await phone.getByRole('dialog').getByLabel('Título').waitFor();
+  await phone.waitForTimeout(900);
+  await phone.screenshot({ path: `${OUT}/compartir-audio-celular.png` });
+  await phone.keyboard.press('Escape');
+  step(`celular: nota de voz compartida a la app → Asistente con el borrador (${audios} audios)`);
+
+  // ---- Tablet sin dictado del navegador (como Fully Kiosk): el micrófono graba y se pasa a texto ----
+  {
+    const kiosk = await browser.newContext({ ...opts, viewport: { width: 1280, height: 800 }, permissions: ['microphone'] });
+    // Sin reconocimiento de voz del navegador, con un micrófono simulado (texto plano: lo ejecuta el navegador).
+    await kiosk.addInitScript(`
+      delete window.SpeechRecognition;
+      delete window.webkitSpeechRecognition;
+      class FakeRecorder {
+        constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; this.ondataavailable = null; this.onstop = null; }
+        static isTypeSupported(t) { return t.startsWith('audio/webm'); }
+        start() { this.state = 'recording'; window.__recActive = true; }
+        stop() {
+          this.state = 'inactive';
+          window.__recActive = false;
+          const head = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, ...new Array(800).fill(1)]);
+          if (this.ondataavailable) this.ondataavailable({ data: new Blob([head], { type: 'audio/webm' }) });
+          setTimeout(() => this.onstop && this.onstop(), 0);
+        }
+      }
+      window.MediaRecorder = FakeRecorder;
+      navigator.mediaDevices.getUserMedia = async () => {
+        if (window.__slowMic) await new Promise((r) => setTimeout(r, 1500)); // el permiso tarda
+        return { getTracks: () => [{ stop() {} }] };
+      };
+    `);
+    const k = await kiosk.newPage();
+    k.on('pageerror', (e: Error) => console.log('PAGEERROR kiosk', e.message));
+    await k.goto(BASE);
+    await api(k, 'POST', '/api/test/login', { email: 'hernan@test.com', role: 'admin' });
+    await k.goto(BASE + '/asistente');
+    await k.getByText('Agendar con una frase').first().click();
+    await k.getByRole('button', { name: 'Dictar' }).click();
+    await k.getByRole('button', { name: 'Terminar de grabar' }).click();
+    await k.waitForFunction(() => (document.querySelector('[role=dialog] textarea') as HTMLTextAreaElement)?.value.includes('natación'), null, { timeout: 30_000 });
+    await k.getByRole('dialog').getByLabel('Título').waitFor();
+    await k.waitForTimeout(900);
+    await k.screenshot({ path: `${OUT}/grabar-tablet.png` });
+    // Cerrar mientras se pide el permiso del micrófono: no queda grabando ni se manda nada.
+    const before = audios;
+    await k.keyboard.press('Escape');
+    await k.getByRole('dialog').waitFor({ state: 'detached' });
+    await k.evaluate(() => ((window as any).__slowMic = true));
+    await k.getByText('Agendar con una frase').first().click();
+    await k.getByRole('button', { name: 'Dictar' }).click();
+    await k.keyboard.press('Escape');
+    await k.waitForTimeout(2500);
+    if (await k.evaluate(() => (window as any).__recActive)) fail('quedó grabando después de cerrar');
+    if (audios !== before) fail('se mandó un audio después de cerrar');
+    await kiosk.close();
+    step(`tablet sin dictado: grabar → texto → borrador (${audios} audios)`);
+  }
 
   // ---- Asistente ----
   await phone.goto(BASE + '/asistente');
@@ -270,5 +392,6 @@ try {
   server.kill();
   g.stop();
   ai.close();
+  oai.close();
   await db.end().catch(() => {});
 }

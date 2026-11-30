@@ -106,3 +106,46 @@ export function dictate(onText: (text: string, final: boolean) => void, onEnd: (
     }
   };
 }
+
+// ---------- Grabar un audio (para pasarlo a texto en el servidor) ----------
+// Se usa cuando el navegador no tiene dictado propio (por ejemplo, el WebView de Fully Kiosk).
+export const canRecord = () => typeof window !== 'undefined' && 'MediaRecorder' in window && Boolean(navigator.mediaDevices?.getUserMedia);
+
+/** Empieza a grabar. Devuelve `stop`, que termina y entrega el audio. Corta solo a los 3 minutos. */
+export async function startRecording(onAutoStop: (audio: Blob) => void): Promise<{ stop: () => Promise<Blob>; cancel: () => void }> {
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    throw new Error('No hay permiso para usar el micrófono');
+  }
+  const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find((t) => MediaRecorder.isTypeSupported?.(t));
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  const chunks: Blob[] = [];
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  let resolveStop: (b: Blob) => void = () => {};
+  const done = new Promise<Blob>((r) => (resolveStop = r));
+  rec.onstop = () => {
+    stream.getTracks().forEach((t) => t.stop());
+    resolveStop(new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' }));
+  };
+  rec.start(1000);
+  const timer = setTimeout(() => {
+    if (rec.state !== 'inactive') {
+      rec.stop();
+      done.then(onAutoStop);
+    }
+  }, 180_000);
+  return {
+    stop: () => {
+      clearTimeout(timer);
+      if (rec.state !== 'inactive') rec.stop();
+      return done;
+    },
+    cancel: () => {
+      clearTimeout(timer);
+      rec.onstop = () => stream.getTracks().forEach((t) => t.stop());
+      if (rec.state !== 'inactive') rec.stop();
+    },
+  };
+}

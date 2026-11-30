@@ -1,6 +1,6 @@
 // Asistente familiar: borradores de eventos (desde frases, capturas o invitaciones), superposiciones,
 // resumen del día y sugerencias. Lo que corre acá es gratis y funciona sin conexión; la IA es opcional.
-import { api } from './api';
+import { api, ApiError, OfflineError } from './api';
 import { shrink } from './photos';
 import type { Bootstrap, Calendar, EventInput, MealsData, SpecialData, TasksData, ViewEvent, Weather, RoutinesData } from './types';
 import type { EventDraft } from './nlp';
@@ -97,6 +97,46 @@ export async function aiParse(input: { text?: string; file?: File }, boot: Boots
     timeoutMs: 60_000,
   });
   return { drafts: aiToDrafts(r.events, boot), note: r.note };
+}
+
+// ---------- Audios de voz ----------
+/** Manda el audio tal cual al servidor, que lo pasa a texto (OpenAI). No se guarda. */
+export async function transcribeAudio(audio: Blob): Promise<string> {
+  if (audio.size > 20 * 1024 * 1024) throw new Error('El audio es muy largo (máximo 20 MB, unos 20 minutos)');
+  let r: Response;
+  try {
+    r = await fetch('/api/assistant/transcribe', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'x-requested-with': 'calendario', 'content-type': audio.type || 'application/octet-stream' },
+      body: audio,
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch {
+    throw new OfflineError();
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(r.status, j.error ?? `Error ${r.status}`);
+  if (!j.text) throw new Error('No se entendió nada en el audio');
+  return j.text as string;
+}
+
+/** Lo que se compartió desde otra app (lo guarda share-target.js en el service worker). Se lee una sola vez. */
+export async function takeShared(): Promise<{ text: string; file?: File } | null> {
+  if (typeof caches === 'undefined') return null;
+  try {
+    const cache = await caches.open('compartido');
+    const meta = await cache.match('/__compartido/meta');
+    if (!meta) return null;
+    const m = (await meta.json()) as { text: string; name: string | null; type: string | null; at: number };
+    const f = m.name ? await cache.match('/__compartido/archivo') : undefined;
+    const file = f ? new File([await f.blob()], m.name ?? 'compartido', { type: m.type ?? '' }) : undefined;
+    await Promise.all([cache.delete('/__compartido/meta'), cache.delete('/__compartido/archivo')]);
+    if (Date.now() - m.at > 10 * 60_000) return null; // algo viejo que quedó sin abrir
+    return { text: m.text ?? '', file };
+  } catch {
+    return null;
+  }
 }
 
 // ---------- Superposiciones ----------
