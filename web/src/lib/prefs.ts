@@ -12,6 +12,8 @@ export interface Prefs {
   textScale: 1 | 1.1 | 1.2;
   dayViewStart: number; // hora a la que se desplaza la vista diaria
   returnToTodayMin: number; // minutos de inactividad para volver a hoy (0 = nunca)
+  tasksLayout: 'columns' | 'list';
+  shoppingList: string | null; // última lista de compras abierta
 }
 
 const KEY = 'cf-prefs-v1';
@@ -24,6 +26,8 @@ const defaults = (): Prefs => ({
   textScale: 1,
   dayViewStart: 7,
   returnToTodayMin: 5,
+  tasksLayout: isPhone() ? 'list' : 'columns',
+  shoppingList: null,
 });
 
 let prefs: Prefs = (() => {

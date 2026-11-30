@@ -15,14 +15,26 @@ export const settingsSchema = z.object({
   dayStart: hhmm,
   nightStart: hhmm,
   // Módulos de las próximas etapas: se muestran en la navegación solo si están activos.
+  // Los campos nuevos llevan valor por defecto: así la configuración guardada antes sigue siendo válida
+  // y un dispositivo con una versión vieja de la app puede seguir guardando sin borrar lo nuevo.
   modules: z.object({
-    tasks: z.boolean(),
-    shopping: z.boolean(),
-    meals: z.boolean(),
-    routines: z.boolean(),
-    photos: z.boolean(),
+    tasks: z.boolean().default(true),
+    shopping: z.boolean().default(true),
+    meals: z.boolean().default(true),
+    special: z.boolean().default(true),
+    routines: z.boolean().default(true),
+    photos: z.boolean().default(true),
   }),
   showWeather: z.boolean(),
+  // Widgets de la pantalla de inicio (etapa 2).
+  widgets: z
+    .object({
+      countdowns: z.boolean().default(true),
+      holidays: z.boolean().default(true),
+      meals: z.boolean().default(true),
+      tasks: z.boolean().default(true),
+    })
+    .default({ countdowns: true, holidays: true, meals: true, tasks: true }),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
@@ -33,8 +45,9 @@ export const defaultSettings: Settings = {
   syncIntervalSec: 120,
   dayStart: '07:00',
   nightStart: '23:00',
-  modules: { tasks: true, shopping: true, meals: true, routines: true, photos: true },
+  modules: { tasks: true, shopping: true, meals: true, special: true, routines: true, photos: true },
   showWeather: true,
+  widgets: { countdowns: true, holidays: true, meals: true, tasks: true },
 };
 
 let cache: Settings | null = null;
@@ -42,13 +55,26 @@ let cache: Settings | null = null;
 export async function getSettings(): Promise<Settings> {
   if (cache) return cache;
   const { rows } = await q<{ data: Settings }>('SELECT data FROM settings WHERE id = 1');
-  const merged = { ...defaultSettings, ...(rows[0]?.data ?? {}) };
+  const stored: Partial<Settings> = rows[0]?.data ?? {};
+  const merged = {
+    ...defaultSettings,
+    ...stored,
+    modules: { ...defaultSettings.modules, ...(stored.modules ?? {}) },
+    widgets: { ...defaultSettings.widgets, ...(stored.widgets ?? {}) },
+  };
   cache = settingsSchema.parse(merged);
   return cache;
 }
 
-export async function saveSettings(s: Settings) {
-  const parsed = settingsSchema.parse(s);
+export async function saveSettings(s: unknown) {
+  // Un dispositivo con una versión anterior puede no mandar campos nuevos: se conservan los guardados.
+  const cur = cache ?? (await getSettings().catch(() => defaultSettings));
+  const inp = (s ?? {}) as Partial<Settings>;
+  const parsed = settingsSchema.parse({
+    ...inp,
+    modules: { ...cur.modules, ...(inp.modules ?? {}) },
+    widgets: { ...cur.widgets, ...(inp.widgets ?? {}) },
+  });
   await q(`INSERT INTO settings (id, data) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`, [parsed]);
   cache = parsed;
   return parsed;

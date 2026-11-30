@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Bell, CalendarDays, Clock, ExternalLink, MapPin, Pencil, Repeat, Trash2, AlignLeft, Lock } from 'lucide-react';
+import { Bell, CalendarDays, Clock, ExternalLink, MapPin, Pencil, Repeat, Trash2, AlignLeft, Lock, PartyPopper } from 'lucide-react';
 import type { Calendar, CalEvent, EventInput, Member, ViewEvent } from '../lib/types';
-import { createEvent, deleteEvent, updateEvent, useStore } from '../lib/store';
+import { createEvent, deleteEvent, todayStr, updateEvent, useStore } from '../lib/store';
+import { SpecialForm } from '../screens/SpecialScreen';
 import { addDays, fmtFullDate, hhmm, pad } from '../lib/time';
 import { colorClass } from '../lib/colors';
 import { Avatar, Button, Field, inputCls, Sheet, Toggle } from '../components/ui';
@@ -68,7 +69,22 @@ export function EventDetail({ ev, onClose, onEdit }: { ev: ViewEvent | null; onC
   const [ask, setAsk] = useState<null | 'edit' | 'delete'>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [highlight, setHighlight] = useState(false);
   if (!ev) return null;
+  if (highlight) {
+    // Destacar el evento con una cuenta regresiva (se guarda como fecha especial).
+    return (
+      <SpecialForm
+        item={{ title: ev.summary, kind: 'event', date: ev.startDay, end_date: ev.endDay !== ev.startDay ? ev.endDay : null, yearly: false, member_id: ev.memberIds[0] ?? null, countdown: true }}
+        onClose={() => {
+          setHighlight(false);
+          onClose();
+        }}
+        members={boot.members}
+        today={todayStr()}
+      />
+    );
+  }
   const members = new Map(boot.members.map((m) => [m.id, m]));
   const cals = ev.calendarIds.map((id) => boot.calendars.find((c) => c.id === id)).filter(Boolean) as Calendar[];
   const mainCal = boot.calendars.find((c) => c.id === ev.calendar_id);
@@ -176,6 +192,11 @@ export function EventDetail({ ev, onClose, onEdit }: { ev: ViewEvent | null; onC
           })}
         </div>
         <div className="text-base text-ink-3">Calendario: {cals.map((c) => c.summary).join(', ')}</div>
+        {boot.settings.modules.special && !ev.pending && ev.endDay >= todayStr() && (
+          <button onClick={() => setHighlight(true)} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-base font-bold text-ink-2 active:scale-95">
+            <PartyPopper size={20} className="text-accent" /> Destacar con cuenta regresiva
+          </button>
+        )}
       </div>
     </Sheet>
   );

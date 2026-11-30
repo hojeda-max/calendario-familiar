@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { googleConfigured } from './config.js';
-import { bumpVersion, getVersion, q } from './db.js';
+import { bumpVersion, getOrgVersion, getVersion, q } from './db.js';
+import { exportOrg } from './org.js';
 import { clearSessionCache, requireAdmin, requireAuth } from './auth.js';
-import { getSettings, saveSettings, settingsSchema } from './settings.js';
+import { getSettings, saveSettings } from './settings.js';
 import { discoverCalendars, lastSyncAll, syncAll, syncCalendar } from './sync.js';
 import { getWeather } from './weather.js';
 
@@ -23,7 +24,7 @@ export async function apiRoutes(app: FastifyInstance) {
   });
 
   app.get('/api/bootstrap', { preHandler: requireAuth }, async (req) => {
-    const [settings, members, calendars, accounts, version] = await Promise.all([
+    const [settings, members, calendars, accounts, version, orgVersion] = await Promise.all([
       getSettings(),
       q('SELECT id, name, color, avatar, sort FROM members ORDER BY sort, id'),
       q(`SELECT c.id, c.summary, c.google_color, c.access_role, c.is_primary, c.enabled, c.member_id, c.only_color, c.last_synced_at, c.last_error, a.email AS account_email
@@ -31,6 +32,7 @@ export async function apiRoutes(app: FastifyInstance) {
           WHERE NOT c.removed ORDER BY a.email, c.is_primary DESC, c.summary`),
       q(`SELECT id, email, status, last_error FROM google_accounts ORDER BY id`),
       getVersion(),
+      getOrgVersion(),
     ]);
     return {
       principal: req.principal,
@@ -39,6 +41,7 @@ export async function apiRoutes(app: FastifyInstance) {
       calendars: calendars.rows,
       accounts: accounts.rows,
       version,
+      orgVersion,
       googleConfigured: googleConfigured(),
     };
   });
@@ -52,6 +55,7 @@ export async function apiRoutes(app: FastifyInstance) {
     );
     return {
       version: await getVersion(),
+      orgVersion: await getOrgVersion(),
       lastSyncedAt: rows[0].last_synced_at,
       calendarErrors: Number(rows[0].errors),
       accountsNeedingReauth: Number(rows[0].reauth),
@@ -87,7 +91,7 @@ export async function apiRoutes(app: FastifyInstance) {
 
   // ---- Configuración (solo administradores) ----
   app.put('/api/settings', { preHandler: requireAdmin }, async (req) => {
-    const s = await saveSettings(settingsSchema.parse(req.body));
+    const s = await saveSettings(req.body);
     await bumpVersion();
     return s;
   });
@@ -191,16 +195,17 @@ export async function apiRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  // Respaldo de la configuración propia (los eventos viven en Google Calendar).
+  // Respaldo de los datos propios: configuración, tareas, compras, menú y fechas (los eventos viven en Google Calendar).
   app.get('/api/export', { preHandler: requireAdmin }, async (_req, reply) => {
-    const [settings, members, calendars, users] = await Promise.all([
+    const [settings, members, calendars, users, org] = await Promise.all([
       getSettings(),
       q('SELECT * FROM members ORDER BY id'),
       q('SELECT c.google_id, c.summary, c.enabled, c.member_id, a.email AS account FROM calendars c JOIN google_accounts a ON a.id = c.account_id'),
       q('SELECT email, role FROM users'),
+      exportOrg(),
     ]);
     reply.header('content-disposition', `attachment; filename="calendario-familiar-respaldo-${new Date().toISOString().slice(0, 10)}.json"`);
-    return { exportedAt: new Date().toISOString(), settings, members: members.rows, calendars: calendars.rows, users: users.rows };
+    return { exportedAt: new Date().toISOString(), settings, members: members.rows, calendars: calendars.rows, users: users.rows, ...org };
   });
 
   app.get('/api/health', async () => ({ ok: true, lastSync: lastSyncAll?.at ?? null }));

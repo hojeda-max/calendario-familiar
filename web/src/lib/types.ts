@@ -15,8 +15,9 @@ export interface Settings {
   syncIntervalSec: number;
   dayStart: string;
   nightStart: string;
-  modules: { tasks: boolean; shopping: boolean; meals: boolean; routines: boolean; photos: boolean };
+  modules: { tasks: boolean; shopping: boolean; meals: boolean; special: boolean; routines: boolean; photos: boolean };
   showWeather: boolean;
+  widgets: { countdowns: boolean; holidays: boolean; meals: boolean; tasks: boolean };
 }
 
 export type ColorName = 'blue' | 'pink' | 'yellow' | 'green' | 'purple' | 'orange' | 'teal' | 'red' | 'gray';
@@ -56,6 +57,7 @@ export interface Bootstrap {
   calendars: Calendar[];
   accounts: Account[];
   version: number;
+  orgVersion?: number;
   googleConfigured: boolean;
 }
 
@@ -109,7 +111,103 @@ export interface EventInput {
 
 export interface Weather {
   unavailable?: boolean;
-  current?: { temperature: number; apparent: number; code: number; isDay: boolean };
-  daily?: { date: string; code: number; max: number; min: number; precip: number }[];
+  current?: { temperature: number; apparent: number; code: number; isDay: boolean; humidity?: number; wind?: number; precipitation?: number };
+  hourly?: { time: string; temp: number; precip: number; code: number; isDay: boolean }[];
+  daily?: { date: string; code: number; max: number; min: number; precip: number; sunrise?: string; sunset?: string; uv?: number }[];
   fetchedAt?: string;
+}
+
+// ---------- Etapa 2 ----------
+export type Repeat = 'none' | 'daily' | 'weekdays' | 'weekly' | 'biweekly' | 'monthly';
+export interface Task {
+  id: string;
+  title: string;
+  description: string;
+  icon: string | null;
+  member_id: number | null;
+  due_date: string | null;
+  priority: 0 | 1 | 2;
+  repeat: Repeat;
+  status: 'open' | 'done';
+  completed_at: string | null;
+  updated_at?: string;
+}
+export interface TaskLog {
+  id: number | string;
+  task_id: string | null;
+  title: string;
+  icon: string | null;
+  member_id: number | null;
+  due_date: string | null;
+  done_at: string;
+  done_by: string | null;
+}
+export interface TasksData {
+  tasks: Task[];
+  log: TaskLog[];
+}
+
+export interface ShoppingList {
+  id: string;
+  name: string;
+  icon: string | null;
+  sort: number;
+}
+export interface ShoppingItem {
+  id: string;
+  list_id: string;
+  name: string;
+  qty: string;
+  category: string;
+  checked: boolean;
+  checked_at: string | null;
+  created_at: string;
+}
+export interface CatalogItem {
+  key: string;
+  name: string;
+  category: string;
+  uses: number;
+}
+export interface ShoppingData {
+  lists: ShoppingList[];
+  items: ShoppingItem[];
+  catalog: CatalogItem[];
+}
+
+export type MealSlot = 'desayuno' | 'almuerzo' | 'merienda' | 'cena';
+export interface PlannedMeal {
+  day: string;
+  slot: MealSlot;
+  text: string;
+  meal_id: string | null;
+}
+export interface SavedMeal {
+  id: string;
+  name: string;
+  emoji: string | null;
+  slots: MealSlot[];
+  ingredients: string[];
+  uses: number;
+}
+export interface MealsData {
+  plan: PlannedMeal[];
+  saved: SavedMeal[];
+}
+
+export type SpecialKind = 'birthday' | 'anniversary' | 'trip' | 'vacation' | 'holiday' | 'event' | 'other';
+export interface SpecialDate {
+  id: string;
+  title: string;
+  kind: SpecialKind;
+  date: string;
+  end_date: string | null;
+  yearly: boolean;
+  member_id: number | null;
+  emoji: string | null;
+  countdown: boolean;
+}
+export interface SpecialData {
+  items: SpecialDate[];
+  holidays: { title: string; date: string }[];
 }

@@ -105,8 +105,15 @@ function General() {
     { k: 'tasks', label: 'Tareas' },
     { k: 'shopping', label: 'Compras' },
     { k: 'meals', label: 'Menú semanal' },
+    { k: 'special', label: 'Fechas especiales' },
     { k: 'routines', label: 'Rutinas' },
     { k: 'photos', label: 'Fotos' },
+  ];
+  const widgets: { k: keyof Settings['widgets']; label: string }[] = [
+    { k: 'tasks', label: 'Tareas para hoy' },
+    { k: 'meals', label: 'Comidas de hoy' },
+    { k: 'countdowns', label: 'Cuentas regresivas' },
+    { k: 'holidays', label: 'Próximo feriado' },
   ];
   return (
     <div className="max-w-2xl space-y-6">
@@ -170,12 +177,25 @@ function General() {
 
       <Card>
         <div className="mb-1 text-lg font-bold">Módulos visibles</div>
-        <p className="mb-3 text-ink-2">Los módulos de las próximas etapas aparecen en el menú como "Próximamente". Podés ocultarlos.</p>
+        <p className="mb-3 text-ink-2">Ocultá los módulos que no usen. Rutinas y Fotos llegan en las próximas etapas y por ahora muestran "Próximamente".</p>
         <div className="space-y-2">
           {modules.map((m) => (
             <div key={m.k} className="flex items-center justify-between">
               <span className="text-lg">{m.label}</span>
               <Toggle checked={s.modules[m.k]} onChange={(v) => up({ modules: { ...s.modules, [m.k]: v } })} label={m.label} />
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card>
+        <div className="mb-1 text-lg font-bold">Pantalla de inicio</div>
+        <p className="mb-3 text-ink-2">Accesos rápidos que aparecen junto a los integrantes, arriba del calendario.</p>
+        <div className="space-y-2">
+          {widgets.map((w) => (
+            <div key={w.k} className="flex items-center justify-between gap-3">
+              <span className="text-lg">{w.label}</span>
+              <Toggle checked={s.widgets[w.k]} onChange={(v) => up({ widgets: { ...s.widgets, [w.k]: v } })} label={w.label} />
             </div>
           ))}
         </div>

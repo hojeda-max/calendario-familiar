@@ -145,8 +145,14 @@ button {
 }
 .anim-sheet { animation: sheet-in 0.18s ease-out; }
 .anim-fade { animation: fade-in 0.15s ease-out; }
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+.anim-pop { animation: pop 0.28s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .anim-sheet, .anim-fade { animation: none; }
+  .anim-sheet, .anim-fade, .anim-pop { animation: none; }
 }
 .pending-stripe {
   background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgb(0 0 0 / 0.05) 8px 16px);

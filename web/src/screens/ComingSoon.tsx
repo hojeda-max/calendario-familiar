@@ -1,13 +1,10 @@
 import { NAV } from '../components/Shell';
 
 const TEXT: Record<string, string> = {
-  '/tareas': 'Tareas del hogar con responsables, fechas, prioridades y repetición.',
-  '/compras': 'Lista de supermercado compartida, con categorías y productos habituales.',
-  '/menu': 'Menú semanal con desayuno, almuerzo, merienda y cena, y comidas frecuentes.',
   '/rutinas': 'Rutinas visuales para Magnolia, con estrellas y celebraciones.',
   '/fotos': 'Marco de fotos familiar que se activa solo cuando nadie usa la pantalla.',
 };
-const STAGE: Record<string, number> = { '/tareas': 2, '/compras': 2, '/menu': 2, '/fotos': 3, '/rutinas': 4 };
+const STAGE: Record<string, number> = { '/fotos': 3, '/rutinas': 4 };
 
 export function ComingSoon({ path }: { path: string }) {
   const item = NAV.find((n) => n.path === path);

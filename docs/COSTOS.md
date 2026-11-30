@@ -12,6 +12,8 @@
 puede quedar cubierto según el uso de los otros proyectos de la misma cuenta.
 
 Notas:
+- La etapa 2 (tareas, compras, menú, fechas) usa la misma base y el mismo servicio: **no agrega costos**. Las
+  tablas nuevas ocupan pocos KB; el sondeo más frecuente (8 s) solo corre con esas pantallas abiertas.
 - La sincronización con Google es incremental (solo cambios), cada 2 minutos por defecto: el tráfico es mínimo.
 - No hay servicios pagos adicionales. Las próximas etapas (fotos) podrían necesitar almacenamiento de objetos:
   Railway Buckets o Cloudflare R2 (10 GB gratis) — se consultará antes de contratar.

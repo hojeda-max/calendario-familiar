@@ -10,6 +10,7 @@ import { seed } from './settings.js';
 import { authHook, authRoutes } from './auth.js';
 import { apiRoutes } from './api.js';
 import { eventRoutes } from './events.js';
+import { orgRoutes } from './org.js';
 import { startScheduler } from './sync.js';
 import { installErrorHandler } from './errors.js';
 
@@ -44,6 +45,7 @@ installErrorHandler(app);
 await authRoutes(app);
 await apiRoutes(app);
 await eventRoutes(app);
+await orgRoutes(app);
 
 // Frontend compilado (web/dist).
 const here = dirname(fileURLToPath(import.meta.url));

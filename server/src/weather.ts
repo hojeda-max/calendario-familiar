@@ -6,17 +6,25 @@ let cache: { key: string; at: number; data: unknown } | null = null;
 export async function getWeather(lat: number, lon: number, tz: string) {
   const key = `${lat},${lon},${tz}`;
   if (cache && cache.key === key && Date.now() - cache.at < TTL) return cache.data;
-  const url = new URL('https://api.open-meteo.com/v1/forecast');
-  url.search = new URLSearchParams({
-    latitude: String(lat),
-    longitude: String(lon),
-    timezone: tz,
+  const base = { latitude: String(lat), longitude: String(lon), timezone: tz };
+  const full = new URLSearchParams({
+    ...base,
+    current: 'temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m,precipitation',
+    hourly: 'temperature_2m,precipitation_probability,weather_code,is_day',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max',
+    forecast_days: '7',
+    wind_speed_unit: 'kmh',
+  });
+  // Consulta mínima (la de la etapa 1) por si la ampliada fallara: el clima básico nunca se pierde.
+  const basic = new URLSearchParams({
+    ...base,
     current: 'temperature_2m,apparent_temperature,weather_code,is_day',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
     forecast_days: '6',
-  }).toString();
+  });
   try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    let r = await fetch('https://api.open-meteo.com/v1/forecast?' + full, { signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) r = await fetch('https://api.open-meteo.com/v1/forecast?' + basic, { signal: AbortSignal.timeout(10_000) });
     if (!r.ok) throw new Error(String(r.status));
     const j: any = await r.json();
     const data = {
@@ -25,13 +33,32 @@ export async function getWeather(lat: number, lon: number, tz: string) {
         apparent: j.current.apparent_temperature,
         code: j.current.weather_code,
         isDay: j.current.is_day === 1,
+        humidity: j.current.relative_humidity_2m,
+        wind: j.current.wind_speed_10m,
+        precipitation: j.current.precipitation,
       },
+      // Próximas 24 horas desde la hora actual (horas locales del lugar).
+      hourly: (() => {
+        if (!j.hourly?.time) return [];
+        const nowKey = String(j.current.time).slice(0, 13);
+        const start = Math.max(0, j.hourly.time.findIndex((t: string) => t.slice(0, 13) === nowKey));
+        return j.hourly.time.slice(start, start + 24).map((t: string, k: number) => ({
+          time: t.slice(11, 16),
+          temp: j.hourly.temperature_2m[start + k],
+          precip: j.hourly.precipitation_probability[start + k],
+          code: j.hourly.weather_code[start + k],
+          isDay: j.hourly.is_day[start + k] === 1,
+        }));
+      })(),
       daily: j.daily.time.map((d: string, i: number) => ({
         date: d,
         code: j.daily.weather_code[i],
         max: j.daily.temperature_2m_max[i],
         min: j.daily.temperature_2m_min[i],
         precip: j.daily.precipitation_probability_max[i],
+        sunrise: String(j.daily.sunrise?.[i] ?? '').slice(11, 16) || undefined,
+        sunset: String(j.daily.sunset?.[i] ?? '').slice(11, 16) || undefined,
+        uv: j.daily.uv_index_max?.[i],
       })),
       fetchedAt: new Date().toISOString(),
     };
