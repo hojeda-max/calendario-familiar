@@ -157,3 +157,29 @@ button {
 .pending-stripe {
   background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgb(0 0 0 / 0.05) 8px 16px);
 }
+
+/* ---- Etapa 3: marco de fotos y pantalla de la tablet ---- */
+.frame-fade {
+  transition: opacity 1.4s ease-in-out;
+  will-change: opacity;
+}
+.frame-zoom {
+  animation: frame-zoom linear forwards;
+  transform-origin: center;
+  will-change: transform;
+}
+@keyframes frame-zoom {
+  from { transform: scale(1); }
+  to { transform: scale(1.07); }
+}
+.frame-blur {
+  filter: blur(28px) brightness(0.55);
+  transform: scale(1.15);
+}
+.hide-cursor,
+.hide-cursor * {
+  cursor: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .frame-zoom { animation: none; }
+}

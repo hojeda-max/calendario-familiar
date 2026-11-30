@@ -44,6 +44,7 @@ PostgreSQL (configuración, integrantes, sesiones, caché de eventos)
 | `APP_URL` | URL pública, por ejemplo `https://app-production-cb4f3fbf.up.railway.app` |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Cliente OAuth de Google (ver docs/GOOGLE.md) |
 | `ENCRYPTION_KEY` | Frase larga aleatoria para cifrar los tokens de Google en la base |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` | Bucket privado para las fotos (en Railway: referencias a las variables del bucket). Sin ellas, las fotos se guardan en PostgreSQL. `S3_URL_STYLE=path` si el proveedor no usa subdominios |
 | `ADMIN_EMAILS` | Correos que entran como administradores la primera vez (separados por coma) |
 | `NODE_ENV` | `production` |
 
@@ -62,10 +63,11 @@ Sin credenciales de Google se puede probar la interfaz con **"Ver demostración"
 
 ```bash
 cd server
-npm test                          # 24 pruebas: integración contra un Google Calendar simulado + etapa 2
+npm test                          # 28 pruebas: Google Calendar simulado, etapa 2 y etapa 3 (S3 simulado)
 cd ../web && npm run build && cd ../server
 npx tsx test/e2e-browser.ts       # prueba en Chromium real: crear/editar/eliminar, sin conexión, cola pendiente
 npx tsx test/e2e-org.ts           # etapa 2 en Chromium: tablet + celular, sincronización y sin conexión
+npx tsx test/e2e-stage3.ts        # etapa 3 en Chromium: fotos, marco, noche, administración remota, sin conexión
 ```
 
 Las pruebas usan un servidor simulado de Google (`server/test/mock-google.ts`) que reproduce syncToken incremental,

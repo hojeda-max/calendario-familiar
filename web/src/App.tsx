@@ -3,7 +3,6 @@ import { usePath } from './lib/router';
 import { useStore } from './lib/store';
 import { usePrefs } from './lib/prefs';
 import { useMinute } from './lib/hooks';
-import { localTime } from './lib/time';
 import { Shell } from './components/Shell';
 import { Toasts } from './components/ui';
 import { CalendarScreen } from './calendar/CalendarScreen';
@@ -14,6 +13,9 @@ import { TasksScreen } from './screens/TasksScreen';
 import { ShoppingScreen } from './screens/ShoppingScreen';
 import { MealsScreen } from './screens/MealsScreen';
 import { SpecialScreen } from './screens/SpecialScreen';
+import { PhotosScreen } from './screens/PhotosScreen';
+import { DisplayLayer } from './components/Ambient';
+import { isNightAt } from './lib/display';
 
 /** Aplica el tema (claro/oscuro) y el tamaño de texto de este dispositivo. */
 function useTheme() {
@@ -24,15 +26,11 @@ function useTheme() {
     let dark = false;
     if (prefs.theme === 'dark') dark = true;
     else if (prefs.theme === 'system') dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    else if (prefs.theme === 'auto' && settings) {
-      const t = localTime(now, settings.timeZone);
-      const { dayStart, nightStart } = settings;
-      dark = dayStart < nightStart ? !(t >= dayStart && t < nightStart) : t >= nightStart && t < dayStart;
-    }
+    else if (prefs.theme === 'auto' && settings) dark = isNightAt(now, settings, prefs);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#161412' : '#f6f1ea');
     document.documentElement.style.setProperty('--text-scale', String(prefs.textScale));
-  }, [prefs.theme, prefs.textScale, settings, now]);
+  }, [prefs, settings, now]);
 }
 
 export default function App() {
@@ -57,10 +55,12 @@ export default function App() {
   else if (path.startsWith('/compras')) content = <ShoppingScreen />;
   else if (path.startsWith('/menu')) content = <MealsScreen />;
   else if (path.startsWith('/fechas')) content = <SpecialScreen />;
+  else if (path.startsWith('/fotos')) content = <PhotosScreen />;
   else content = <ComingSoon path={path} />;
   return (
     <>
       <Shell>{content}</Shell>
+      <DisplayLayer />
       <Toasts />
     </>
   );

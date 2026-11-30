@@ -80,8 +80,54 @@
 - Sugerencias de comidas e ingredientes automáticos con IA (etapa 4).
 - Cumpleaños desde los contactos de Google (requeriría otro permiso; por ahora se cargan a mano).
 
-## Etapa 3 · Dispositivo dedicado (planificada)
-Marco de fotos con almacenamiento de objetos, modo nocturno avanzado, configuración de pantalla, mejoras de quiosco y administración de dispositivos.
+## Etapa 3 · Dispositivo dedicado
+
+### Implementado (2026-11-30)
+- **Fotos** (`/fotos`): subir varias a la vez desde el celular o la computadora (se reducen en el navegador a
+  2048 px + miniatura de 480 px, respetando la orientación), **álbumes**, texto opcional por foto, elegir cuáles
+  se muestran en el marco (ojo tachado = no se muestra), selección múltiple para mover, ocultar o borrar, visor con
+  anterior/siguiente. La tablet del hogar ve las fotos pero no las sube ni las borra.
+- **Marco de fotos**: presentación a pantalla completa con fundido o fundido con acercamiento lento, orden
+  aleatorio (sin repetir hasta mostrar todas) o por fecha, intervalo configurable, hora y fecha discretas,
+  temperatura, próximo evento de hoy y texto de la foto. Las fotos verticales en pantalla horizontal (y al revés) se ven
+  completas con fondo difuminado. Tocar la pantalla vuelve al calendario. Se configura en Configuración → Fotos y
+  marco (intervalo, orden, transición, encuadre, qué mostrar encima y qué álbumes).
+- **Modos de pantalla por dispositivo**: calendario permanente, fotos tras X minutos sin uso, o marco de fotos
+  permanente (al tocar se ve el calendario un minuto). Al encenderse el marco, por detrás vuelve al inicio.
+- **Modo nocturno por dispositivo** (horario del hogar o propio): tema oscuro, oscuro y atenuado (nivel
+  ajustable), reloj nocturno (grande, tenue, con lo primero de mañana y corrimiento lento para no marcar la
+  pantalla) o pantalla negra. Opción de seguir mostrando fotos de noche.
+- **Configuración avanzada de pantalla** (Configuración → Este dispositivo): además de lo anterior, tema, tamaño de
+  texto, vista inicial, volver a hoy, mantener la pantalla encendida (Screen Wake Lock), pantalla completa al primer
+  toque, modo quiosco (sin páginas externas ni menú de mantener presionado), ocultar el puntero y brillo de día y de
+  noche con Fully Kiosk.
+- **Fully Kiosk Browser**: si está activa su "JavaScript Interface", la app ajusta el brillo de día/noche, apaga la
+  pantalla con "Pantalla negra" y la vuelve a encender con movimiento (Motion Detection), e informa batería y carga.
+- **Administración de dispositivos** (Configuración → Usuarios y dispositivos): cada dispositivo muestra si está en
+  línea, qué está mostrando, pantalla, batería, si es app instalada, si mantiene la pantalla encendida, fotos
+  guardadas, cambios sin enviar y versión. Desde ahí se lo renombra, se le cambia toda la configuración de
+  pantalla **a distancia** (se aplica sola en ≤ 30 s) y se le mandan órdenes: recargar, mostrar fotos, volver al
+  calendario, sincronizar e identificar (muestra su nombre en grande). Se sigue pudiendo revocar.
+- **Mejoras sin conexión**: al abrir la app (y cada 6 h) se guardan en el dispositivo los eventos de 2 semanas atrás
+  a 13 adelante y los datos de tareas, compras, menú de la semana, fechas y fotos, aunque esas pantallas no se hayan
+  abierto; las fotos del marco (hasta 150) se descargan de a una para mostrarse sin Internet; el último pronóstico
+  del clima queda guardado; se pide almacenamiento persistente para que Android no lo borre.
+
+### Verificado
+- 4 pruebas nuevas del servidor (`test/stage3.test.ts`) contra un almacenamiento S3 simulado: subir, leer,
+  permisos (tablet solo lectura, sin sesión no hay fotos), firmas, álbumes, borrar archivos, configuración del marco
+  compatible con versiones anteriores, perfil de pantalla local y a distancia, órdenes remotas y su confirmación,
+  estado informado, revocación. Las 24 pruebas anteriores siguen pasando.
+- Prueba en Chromium con celular, tablet vinculada y computadora a la vez (`test/e2e-stage3.ts`): subir 4 fotos
+  reales desde el celular, álbum y texto, presentación en la tablet, orden "Mostrar fotos" y cambio de perfil a
+  distancia, tema oscuro y reloj nocturno tras un minuto sin uso, marco sin conexión con fotos guardadas, estado
+  informado. Capturas en tablet 1280×800, iPad horizontal y vertical, iPhone vertical y horizontal.
+
+### Pendiente / ideas
+- Google Photos: su API ya no permite leer la biblioteca completa (solo fotos que la persona elige con el
+  "Picker" cada vez, desde 2025), así que no sirve para un marco automático. Se puede sumar un botón "Elegir desde
+  Google Fotos" más adelante.
+- Video corto en el marco (más memoria y datos; no se priorizó).
 
 ## Etapa 4 · Rutinas e IA (planificada)
 Rutinas infantiles con estrellas y recompensas; creación de eventos con lenguaje natural ("Mañana Magnolia tiene pediatra a las 16:30") que prepara un borrador para confirmar.

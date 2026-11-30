@@ -4,12 +4,14 @@ import './index.css';
 import App from './App';
 import { init, startDemo } from './lib/store';
 import { setupPWA } from './lib/pwa';
+import { setupDisplay } from './lib/display';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
   </StrictMode>,
 );
+setupDisplay();
 if (import.meta.env.VITE_PREVIEW === '1') {
   // Vista previa del diseño: solo modo demostración, sin servidor ni service worker.
   startDemo();

@@ -220,6 +220,37 @@ const migrations: string[] = [
   INSERT INTO shopping_lists (id, name, icon, sort) VALUES ('super', 'Supermercado', '🛒', 1);
   INSERT INTO meta VALUES ('org_version', '1');
   `,
+  // 4: etapa 3 (marco de fotos y administración de dispositivos).
+  `
+  CREATE TABLE photo_albums (
+    id text PRIMARY KEY,
+    name text NOT NULL,
+    sort int NOT NULL DEFAULT 0,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE photos (
+    id text PRIMARY KEY,
+    album_id text REFERENCES photo_albums(id) ON DELETE SET NULL,
+    width int NOT NULL,
+    height int NOT NULL,
+    bytes int NOT NULL DEFAULT 0,
+    caption text NOT NULL DEFAULT '',
+    in_frame boolean NOT NULL DEFAULT true,
+    taken_at timestamptz,
+    uploaded_by text,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX photos_recent ON photos (created_at DESC);
+  -- Solo se usa si no hay un bucket configurado (desarrollo y pruebas).
+  CREATE TABLE photo_blobs (key text PRIMARY KEY, data bytea NOT NULL, content_type text NOT NULL);
+  -- Perfil de pantalla de cada dispositivo (editable a distancia), su último estado y una orden pendiente.
+  ALTER TABLE sessions ADD COLUMN display jsonb;
+  ALTER TABLE sessions ADD COLUMN display_rev int NOT NULL DEFAULT 0;
+  ALTER TABLE sessions ADD COLUMN status jsonb;
+  ALTER TABLE sessions ADD COLUMN status_at timestamptz;
+  ALTER TABLE sessions ADD COLUMN command jsonb;
+  INSERT INTO meta VALUES ('photo_version', '1');
+  `,
 ];
 
 export async function migrate() {
@@ -250,6 +281,19 @@ export async function bumpOrgVersion() {
   const { rows } = await q<{ value: string }>(`UPDATE meta SET value = (value::bigint + 1)::text WHERE key = 'org_version' RETURNING value`);
   cachedOrgVersion = Number(rows[0].value);
   return cachedOrgVersion;
+}
+let cachedPhotoVersion: number | null = null;
+export async function bumpPhotoVersion() {
+  const { rows } = await q<{ value: string }>(`UPDATE meta SET value = (value::bigint + 1)::text WHERE key = 'photo_version' RETURNING value`);
+  cachedPhotoVersion = Number(rows[0].value);
+  return cachedPhotoVersion;
+}
+export async function getPhotoVersion() {
+  if (cachedPhotoVersion === null) {
+    const { rows } = await q<{ value: string }>(`SELECT value FROM meta WHERE key = 'photo_version'`);
+    cachedPhotoVersion = Number(rows[0]?.value ?? 0);
+  }
+  return cachedPhotoVersion;
 }
 export async function getOrgVersion() {
   if (cachedOrgVersion === null) {

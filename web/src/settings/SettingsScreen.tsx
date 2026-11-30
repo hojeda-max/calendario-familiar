@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, Download, KeyRound, Link2, LogOut, Plus, RefreshCw, Trash2, Unlink, AlertTriangle, Tablet, Smartphone, Monitor } from 'lucide-react';
+import { ArrowLeft, Check, Download, KeyRound, Link2, LogOut, Plus, RefreshCw, Trash2, Unlink, AlertTriangle } from 'lucide-react';
 import { navigate, usePath } from '../lib/router';
 import { exitDemo, logout, refreshBoot, toast, updateBootLocal, useStore, forceSync } from '../lib/store';
-import { setPrefs, usePrefs, type ThemePref, type ViewName } from '../lib/prefs';
+import { setPrefs, usePrefs } from '../lib/prefs';
 import { api } from '../lib/api';
 import { COLOR_NAMES, colorClass } from '../lib/colors';
 import type { ColorName, Member, Settings } from '../lib/types';
 import { Avatar, Button, Field, inputCls, Sheet, Toggle } from '../components/ui';
 import { localTime } from '../lib/time';
 import { applyUpdate, useUpdateAvailable } from '../lib/pwa';
+import { DeviceSheet, DevIcon, deviceSummary, DisplayForm, FrameSettingsPanel, isOnline, type DeviceRow } from './DisplaySettings';
+import { hasFully, isStandalone } from '../lib/kiosk';
 
 const SECTIONS = [
   { id: 'general', label: 'General', admin: true },
   { id: 'integrantes', label: 'Integrantes', admin: true },
   { id: 'calendarios', label: 'Calendarios', admin: true },
+  { id: 'marco', label: 'Fotos y marco', admin: true },
   { id: 'acceso', label: 'Usuarios y dispositivos', admin: true },
   { id: 'dispositivo', label: 'Este dispositivo', admin: false },
 ];
@@ -47,6 +50,7 @@ export function SettingsScreen() {
             {sec.id === 'general' && <General />}
             {sec.id === 'integrantes' && <Members />}
             {sec.id === 'calendarios' && <Calendars />}
+            {sec.id === 'marco' && <FrameSettingsPanel />}
             {sec.id === 'acceso' && <Access />}
             {sec.id === 'dispositivo' && <ThisDevice />}
           </>
@@ -155,7 +159,7 @@ function General() {
 
       <Card>
         <div className="mb-3 text-lg font-bold">Horario diurno y nocturno</div>
-        <p className="mb-3 text-ink-2">Con el tema "Automático", la pantalla pasa a modo oscuro en este horario.</p>
+        <p className="mb-3 text-ink-2">En este horario la pantalla pasa a modo nocturno (tema oscuro, atenuada, reloj o negra, según cada dispositivo). Un dispositivo puede tener su propio horario.</p>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Comienza el día">
             <input type="time" className={inputCls} value={s.dayStart} onChange={(e) => e.target.value && up({ dayStart: e.target.value })} />
@@ -177,7 +181,7 @@ function General() {
 
       <Card>
         <div className="mb-1 text-lg font-bold">Módulos visibles</div>
-        <p className="mb-3 text-ink-2">Ocultá los módulos que no usen. Rutinas y Fotos llegan en las próximas etapas y por ahora muestran "Próximamente".</p>
+        <p className="mb-3 text-ink-2">Ocultá los módulos que no usen. Rutinas llega en la próxima etapa y por ahora muestra "Próximamente".</p>
         <div className="space-y-2">
           {modules.map((m) => (
             <div key={m.k} className="flex items-center justify-between">
@@ -517,7 +521,6 @@ const GOOGLE_COLORS = [
 
 // ---------------- Usuarios y dispositivos ----------------
 interface UserRow { id: number; email: string; name: string | null; role: 'admin' | 'member'; last_login_at: string | null }
-interface DeviceRow { id: number; kind: 'user' | 'device'; name: string; email: string | null; created_at: string; last_seen_at: string; current: boolean }
 
 function Access() {
   const demo = useStore((s) => s.demo);
@@ -528,6 +531,7 @@ function Access() {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'admin' | 'member'>('member');
   const [code, setCode] = useState<{ code: string; expiresInMin: number } | null>(null);
+  const [openDev, setOpenDev] = useState<DeviceRow | null>(null);
   const demoGuard = useDemoGuard();
   const load = async () => {
     if (demo) return;
@@ -552,7 +556,6 @@ function Access() {
     const d = new Date(iso);
     return `${d.toLocaleDateString('es-AR', { timeZone: tz, day: 'numeric', month: 'short' })} ${localTime(d, tz)}`;
   };
-  const DevIcon = (n: string) => (/tablet|ipad/i.test(n) ? Tablet : /iphone|celular/i.test(n) ? Smartphone : Monitor);
   return (
     <div className="max-w-3xl space-y-6">
       <H>Usuarios y dispositivos</H>
@@ -603,19 +606,28 @@ function Access() {
       </div>
 
       <div>
-        <h3 className="mb-2 text-xl font-extrabold">Sesiones activas</h3>
+        <h3 className="mb-1 text-xl font-extrabold">Dispositivos y sesiones</h3>
+        <p className="mb-3 text-ink-2">Tocá uno para ver su estado, cambiar su pantalla a distancia, recargarlo o mostrar fotos.</p>
         <div className="space-y-2">
           {devices.map((d) => {
-            const I = DevIcon(d.name);
+            const I = DevIcon(d);
+            const on = isOnline(d);
+            const summary = deviceSummary(d);
             return (
               <div key={d.id} className="flex items-center gap-3 rounded-xl bg-surface-2 p-3">
-                <I className="shrink-0 text-ink-3" />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-lg font-bold">{d.name}{d.current && ' (este dispositivo)'}</div>
-                  <div className="truncate text-sm text-ink-3">
-                    {d.kind === 'device' ? 'Dispositivo del hogar' : d.email} · último uso {fmt(d.last_seen_at)}
-                  </div>
-                </div>
+                <button onClick={() => setOpenDev(d)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                  <span className="relative shrink-0">
+                    <I className="text-ink-3" />
+                    <span className={`absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-surface-2 ${on ? 'bg-[#3e9f5a]' : 'bg-line'}`} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-lg font-bold">{d.name}{d.current && ' (este dispositivo)'}</span>
+                    <span className="block truncate text-sm text-ink-3">
+                      {d.kind === 'device' ? 'Dispositivo del hogar' : d.email} · {on ? 'en línea' : `último uso ${fmt(d.status_at ?? d.last_seen_at)}`}
+                      {summary && ` · ${summary}`}
+                    </span>
+                  </span>
+                </button>
                 {!d.current && (
                   <Button kind="danger" onClick={async () => { await api(`/api/devices/${d.id}`, { method: 'DELETE' }); load(); }}>Revocar</Button>
                 )}
@@ -624,6 +636,7 @@ function Access() {
           })}
         </div>
       </div>
+      {openDev && <DeviceSheet device={openDev} onClose={() => setOpenDev(null)} onChanged={load} />}
     </div>
   );
 }
@@ -632,21 +645,9 @@ function Access() {
 function ThisDevice() {
   const prefs = usePrefs();
   const demo = useStore((s) => s.demo);
-  const principal = useStore((s) => s.boot!.principal);
+  const boot = useStore((s) => s.boot)!;
+  const principal = boot.principal;
   const update = useUpdateAvailable();
-  const themes: { id: ThemePref; label: string }[] = [
-    { id: 'auto', label: 'Automático (según horario)' },
-    { id: 'system', label: 'Según el sistema' },
-    { id: 'light', label: 'Claro' },
-    { id: 'dark', label: 'Oscuro' },
-  ];
-  const views: { id: ViewName; label: string }[] = [
-    { id: 'week', label: 'Semana' },
-    { id: 'month', label: 'Mes' },
-    { id: 'day', label: 'Día' },
-    { id: 'agenda', label: 'Agenda' },
-    { id: 'members', label: 'Por integrante' },
-  ];
   const fs = async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -656,43 +657,16 @@ function ThisDevice() {
     }
   };
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="max-w-3xl space-y-5">
       <H>Este dispositivo</H>
       <p className="text-ink-2">
         Sesión: <b>{principal.kind === 'device' ? `dispositivo del hogar "${principal.name}"` : principal.email ?? principal.name}</b>
+        {' · '}
+        {isStandalone() ? 'app instalada' : 'en el navegador'}
+        {hasFully() && ' · Fully Kiosk detectado'}
       </p>
-      <Field label="Tema">
-        <select className={inputCls} value={prefs.theme} onChange={(e) => setPrefs({ theme: e.target.value as ThemePref })}>
-          {themes.map((t) => (
-            <option key={t.id} value={t.id}>{t.label}</option>
-          ))}
-        </select>
-      </Field>
-      <Field label="Tamaño del texto" group>
-        <div className="flex gap-2">
-          {([1, 1.1, 1.2] as const).map((s, i) => (
-            <Button key={s} kind={prefs.textScale === s ? 'primary' : 'secondary'} onClick={() => setPrefs({ textScale: s })}>
-              {['Normal', 'Grande', 'Muy grande'][i]}
-            </Button>
-          ))}
-        </div>
-      </Field>
-      <Field label="Vista inicial en Calendario">
-        <select className={inputCls} value={prefs.view} onChange={(e) => setPrefs({ view: e.target.value as ViewName })}>
-          {views.map((v) => (
-            <option key={v.id} value={v.id}>{v.label}</option>
-          ))}
-        </select>
-      </Field>
-      <Field label="Volver a la fecha de hoy tras inactividad">
-        <select className={inputCls} value={prefs.returnToTodayMin} onChange={(e) => setPrefs({ returnToTodayMin: Number(e.target.value) })}>
-          <option value={0}>Nunca</option>
-          <option value={2}>2 minutos</option>
-          <option value={5}>5 minutos</option>
-          <option value={15}>15 minutos</option>
-        </select>
-      </Field>
-      <div className="flex flex-wrap gap-3">
+      <DisplayForm value={prefs} onChange={(p) => setPrefs(p)} settings={boot.settings} />
+      <div className="flex flex-wrap gap-3 border-t border-line pt-5">
         <Button onClick={fs}>Pantalla completa</Button>
         {update && <Button kind="primary" onClick={applyUpdate}>Actualizar a la nueva versión</Button>}
         {demo ? (

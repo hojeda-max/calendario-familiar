@@ -51,7 +51,9 @@ export function useOrg<T>(key: string, path: string, enabled = true): T | undefi
   // Las fechas especiales incluyen feriados que vienen de Google: también se releen cuando cambian los calendarios.
   const orgVersion = useStore((s) => s.orgVersion);
   const calVersion = useStore((s) => (key === 'special' ? (s.boot?.version ?? 0) : 0));
-  const version = `${orgVersion}:${calVersion}`;
+  // Las fotos tienen su propio contador (subir una foto no hace releer las tareas).
+  const photoVersion = useStore((s) => (key === 'photos' ? s.photoVersion : 0));
+  const version = key === 'photos' ? `p${photoVersion}` : `${orgVersion}:${calVersion}`;
   const data = useSyncExternalStore(
     (l) => {
       listeners.add(l);

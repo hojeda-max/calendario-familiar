@@ -103,3 +103,35 @@ una tablet con la versión anterior de la app puede guardar sin borrar lo nuevo.
 ### 2026-11-30 · Feriados desde Google
 Se toman del calendario de feriados de Google (id `…#holiday@group.v.calendar.google.com`) si está habilitado; no
 se mantiene una lista propia.
+
+### 2026-11-30 · Fotos en un bucket privado de Railway (S3), servidas por la app
+Elegido por la familia frente a guardarlas en PostgreSQL (≈10× más caro por GB y respaldos pesados) y Cloudflare R2
+(otra cuenta). Railway Buckets: 0,015 USD/GB-mes, sin costo de transferencia. El bucket es privado: las fotos no
+tienen enlaces públicos; el servidor las entrega solo a sesiones válidas (`/api/photos/:id/full|thumb`) con
+`cache-control: private`. Cliente S3 mínimo (`aws4fetch`, ~3 KB) en vez del SDK de AWS. Sin bucket configurado
+(desarrollo y pruebas) se guardan en la tabla `photo_blobs`.
+
+### 2026-11-30 · Las fotos se reducen en el navegador, no en el servidor
+2048 px de lado mayor (JPEG 86 %) + miniatura de 480 px. Evita instalar `sharp` (binarios nativos, memoria) en un
+servidor con 200 MB, y sube menos datos desde el celular. Los iPhone convierten HEIC a JPEG al elegir la foto.
+
+### 2026-11-30 · Perfil de pantalla por dispositivo, guardado en el servidor
+Las preferencias de pantalla (modo, noche, brillo, encendido, quiosco, tema, texto, vista) se guardan en el
+navegador y también en la sesión del dispositivo (`sessions.display`, con número de revisión). Así un administrador
+las cambia desde el celular sin tocar la tablet. El dispositivo se entera por `/api/status` (mismo sondeo de 30 s;
+sin WebSocket). La tablet vinculada con código arranca con fotos tras 10 minutos sin uso, reloj nocturno, pantalla
+siempre encendida y modo quiosco; los demás dispositivos, en calendario permanente.
+
+### 2026-11-30 · Órdenes remotas simples con confirmación
+Una sola orden pendiente por dispositivo (`sessions.command`): recargar, mostrar fotos, volver al calendario,
+sincronizar, identificar. El dispositivo la ejecuta y la confirma en su informe de estado; una orden de más de 15
+minutos se descarta (si la tablet estuvo apagada no recarga a destiempo).
+
+### 2026-11-30 · Qué controla la app y qué Fully Kiosk
+La app usa lo que el navegador permite: Screen Wake Lock (pantalla encendida), pantalla completa tras un toque,
+capas para atenuar y la pantalla nocturna. Brillo, apagar/encender la pantalla y movimiento solo existen dentro de
+Fully Kiosk con su "JavaScript Interface" (Plus); la app los usa si los detecta y no depende de ellos.
+
+### 2026-11-30 · Google Photos descartado para la carga automática
+Desde 2025 la Library API solo da acceso a lo que creó la propia app; para elegir fotos de la biblioteca hay que usar
+el Picker API cada vez. No sirve para un marco que se actualice solo. Fotos propias subidas a la app.

@@ -18,6 +18,19 @@ export interface Settings {
   modules: { tasks: boolean; shopping: boolean; meals: boolean; special: boolean; routines: boolean; photos: boolean };
   showWeather: boolean;
   widgets: { countdowns: boolean; holidays: boolean; meals: boolean; tasks: boolean };
+  frame: FrameSettings;
+}
+
+export interface FrameSettings {
+  intervalSec: number;
+  order: 'random' | 'newest' | 'oldest';
+  transition: 'fade' | 'zoom' | 'none';
+  fit: 'cover' | 'contain';
+  showClock: boolean;
+  showWeather: boolean;
+  showCaption: boolean;
+  showNextEvent: boolean;
+  albums: string[];
 }
 
 export type ColorName = 'blue' | 'pink' | 'yellow' | 'green' | 'purple' | 'orange' | 'teal' | 'red' | 'gray';
@@ -59,6 +72,8 @@ export interface Bootstrap {
   version: number;
   orgVersion?: number;
   googleConfigured: boolean;
+  device?: { display: Record<string, unknown> | null; rev: number };
+  photoStorage?: 'bucket' | 'database';
 }
 
 export interface CalEvent {
@@ -210,4 +225,27 @@ export interface SpecialDate {
 export interface SpecialData {
   items: SpecialDate[];
   holidays: { title: string; date: string }[];
+}
+
+// ---------- Etapa 3 ----------
+export interface PhotoAlbum {
+  id: string;
+  name: string;
+  sort: number;
+}
+export interface Photo {
+  id: string;
+  album_id: string | null;
+  width: number;
+  height: number;
+  caption: string;
+  in_frame: boolean;
+  taken_at: string | null;
+  uploaded_by: string | null;
+  created_at: string;
+  demoSrc?: string; // solo en el modo demostración
+}
+export interface PhotosData {
+  albums: PhotoAlbum[];
+  photos: Photo[];
 }
