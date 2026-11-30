@@ -319,16 +319,20 @@ try {
       class FakeRecorder {
         constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; this.ondataavailable = null; this.onstop = null; }
         static isTypeSupported(t) { return t.startsWith('audio/webm'); }
-        start() { this.state = 'recording'; }
+        start() { this.state = 'recording'; window.__recActive = true; }
         stop() {
           this.state = 'inactive';
+          window.__recActive = false;
           const head = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, ...new Array(800).fill(1)]);
           if (this.ondataavailable) this.ondataavailable({ data: new Blob([head], { type: 'audio/webm' }) });
           setTimeout(() => this.onstop && this.onstop(), 0);
         }
       }
       window.MediaRecorder = FakeRecorder;
-      navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() {} }] });
+      navigator.mediaDevices.getUserMedia = async () => {
+        if (window.__slowMic) await new Promise((r) => setTimeout(r, 1500)); // el permiso tarda
+        return { getTracks: () => [{ stop() {} }] };
+      };
     `);
     const k = await kiosk.newPage();
     k.on('pageerror', (e: Error) => console.log('PAGEERROR kiosk', e.message));
@@ -342,6 +346,17 @@ try {
     await k.getByRole('dialog').getByLabel('Título').waitFor();
     await k.waitForTimeout(900);
     await k.screenshot({ path: `${OUT}/grabar-tablet.png` });
+    // Cerrar mientras se pide el permiso del micrófono: no queda grabando ni se manda nada.
+    const before = audios;
+    await k.keyboard.press('Escape');
+    await k.getByRole('dialog').waitFor({ state: 'detached' });
+    await k.evaluate(() => ((window as any).__slowMic = true));
+    await k.getByText('Agendar con una frase').first().click();
+    await k.getByRole('button', { name: 'Dictar' }).click();
+    await k.keyboard.press('Escape');
+    await k.waitForTimeout(2500);
+    if (await k.evaluate(() => (window as any).__recActive)) fail('quedó grabando después de cerrar');
+    if (audios !== before) fail('se mandó un audio después de cerrar');
     await kiosk.close();
     step(`tablet sin dictado: grabar → texto → borrador (${audios} audios)`);
   }

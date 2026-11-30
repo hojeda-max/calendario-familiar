@@ -56,6 +56,8 @@ function QuickAddInner({ onClose, onAdjust, initialText, initialFile }: { onClos
   const audioRef = useRef<HTMLInputElement>(null);
   const recRef = useRef<{ stop: () => Promise<Blob>; cancel: () => void } | null>(null);
   const [recording, setRecording] = useState(false);
+  const alive = useRef(true); // la hoja sigue abierta (el permiso del micrófono puede llegar después de cerrarla)
+  const starting = useRef(false);
   const [hearing, setHearing] = useState(false); // pasando un audio a texto
   const aiOn = Boolean(boot.ai) && !demo;
   const audioOn = Boolean(boot.transcribe) && !demo;
@@ -63,13 +65,15 @@ function QuickAddInner({ onClose, onAdjust, initialText, initialFile }: { onClos
   const micMode: 'dictate' | 'record' | null = canDictate() ? 'dictate' : audioOn && canRecord() ? 'record' : null;
   const canWrite = boot.calendars.some(writableCal);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
       stopRef.current?.();
       recRef.current?.cancel();
-    },
-    [],
-  );
+      recRef.current = null;
+    };
+  }, []);
   // Lo compartido desde otra app se procesa al abrir.
   useEffect(() => {
     if (!initialFile) return;
@@ -142,15 +146,23 @@ function QuickAddInner({ onClose, onAdjust, initialText, initialFile }: { onClos
       hearAudio(await r.stop());
       return;
     }
+    if (starting.current) return;
+    starting.current = true;
     try {
-      recRef.current = await startRecording((audio) => {
+      const r = await startRecording((audio) => {
         recRef.current = null;
+        if (!alive.current) return;
         setRecording(false);
         hearAudio(audio);
       });
+      // Si se cerró mientras se pedía el permiso, se suelta el micrófono sin mandar nada.
+      if (!alive.current) return r.cancel();
+      recRef.current = r;
       setRecording(true);
     } catch (e) {
-      toast((e as Error).message, 'error');
+      if (alive.current) toast((e as Error).message, 'error');
+    } finally {
+      starting.current = false;
     }
   };
 
