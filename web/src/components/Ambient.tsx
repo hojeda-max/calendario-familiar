@@ -51,7 +51,8 @@ interface Slide {
   key: number;
 }
 
-export function PhotoFrame() {
+/** Con `privacy` (pantalla de bloqueo) no muestra el próximo evento ni el texto de las fotos. */
+export function PhotoFrame({ privacy = false }: { privacy?: boolean }) {
   const boot = useStore((s) => s.boot)!;
   const cfg = boot.settings.frame;
   const tz = boot.settings.timeZone;
@@ -150,7 +151,7 @@ export function PhotoFrame() {
               <div className="mt-2 text-xl font-bold sm:text-3xl short:!text-lg">{fmtLongDate(today)}</div>
             </>
           )}
-          {cfg.showNextEvent && next && <div className="mt-3 truncate text-lg font-semibold text-white/90 sm:text-2xl">{eventLine(next)}</div>}
+          {cfg.showNextEvent && !privacy && next && <div className="mt-3 truncate text-lg font-semibold text-white/90 sm:text-2xl">{eventLine(next)}</div>}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2 text-right">
           {cfg.showWeather && w && WIcon && (
@@ -159,7 +160,7 @@ export function PhotoFrame() {
               <span className="tabular">{Math.round(w.temperature)}°</span>
             </div>
           )}
-          {cfg.showCaption && cur?.photo.caption && <div className="max-w-[40vw] truncate text-base font-semibold text-white/85 sm:text-xl">{cur.photo.caption}</div>}
+          {cfg.showCaption && !privacy && cur?.photo.caption && <div className="max-w-[40vw] truncate text-base font-semibold text-white/85 sm:text-xl">{cur.photo.caption}</div>}
         </div>
       </div>
     </div>

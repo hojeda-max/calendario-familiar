@@ -331,6 +331,12 @@ const migrations: string[] = [
   -- Avisos programados ya enviados (recordatorios, cumpleaños), para no repetirlos.
   CREATE TABLE notify_sent (key text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());
   `,
+  // 7: PIN opcional de cada dispositivo (pantalla de bloqueo).
+  `
+  ALTER TABLE sessions ADD COLUMN pin_hash text;
+  ALTER TABLE sessions ADD COLUMN lock jsonb;
+  ALTER TABLE sessions ADD COLUMN lock_rev int NOT NULL DEFAULT 0;
+  `,
 ];
 
 export async function migrate() {

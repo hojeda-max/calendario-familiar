@@ -18,6 +18,7 @@ import { checkAiKey } from './ai.js';
 import { checkTranscribeKey, shareFallbackRoutes, transcribeRoutes } from './transcribe.js';
 import { photoRoutes } from './photos.js';
 import { deviceRoutes } from './devices.js';
+import { lockRoutes } from './lock.js';
 import { bucketConfigured, checkStorage } from './storage.js';
 import { startScheduler } from './sync.js';
 import { installErrorHandler } from './errors.js';
@@ -62,6 +63,7 @@ await app.register(shareFallbackRoutes);
 await photoRoutes(app);
 await deviceRoutes(app);
 await notifyRoutes(app);
+await lockRoutes(app);
 
 // Frontend compilado (web/dist).
 const here = dirname(fileURLToPath(import.meta.url));

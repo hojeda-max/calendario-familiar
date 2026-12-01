@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { CalendarDays, CheckSquare, Home, Image, Settings, ShoppingCart, Sparkles, UtensilsCrossed, RefreshCw, WifiOff, AlertTriangle, CloudUpload, PartyPopper, Ellipsis, WandSparkles } from 'lucide-react';
+import { CalendarDays, CheckSquare, Home, Image, Settings, ShoppingCart, Sparkles, UtensilsCrossed, RefreshCw, WifiOff, AlertTriangle, CloudUpload, PartyPopper, Ellipsis, WandSparkles, Lock } from 'lucide-react';
+import { lockNow, useLock } from '../lib/lock';
 import { navigate, usePath } from '../lib/router';
 import { forceSync, useStore } from '../lib/store';
 import { useMedia, useMinute } from '../lib/hooks';
@@ -77,6 +78,7 @@ function Header() {
   const [wOpen, setWOpen] = useState(false);
   const compactWeather = useMedia('(max-width: 640px), (max-height: 560px)');
   const update = useUpdateAvailable();
+  const lock = useLock();
   return (
     <header className="safe-top flex items-center gap-4 px-4 pb-1 pt-2 sm:px-6 sm:pt-3 short:gap-3 short:pb-0.5 short:pt-1">
       <div className="min-w-0 flex-1">
@@ -106,6 +108,11 @@ function Header() {
           </button>
         )}
         <SyncIndicator />
+        {lock.config.enabled && (
+          <button onClick={lockNow} className="grid h-12 w-12 place-items-center rounded-full text-ink-2 active:bg-surface-2 short:h-10 short:w-10" aria-label="Bloquear ahora" title="Bloquear ahora">
+            <Lock size={24} />
+          </button>
+        )}
         <button onClick={() => navigate('/configuracion')} className="grid h-12 w-12 place-items-center rounded-full text-ink-2 active:bg-surface-2 short:h-10 short:w-10" aria-label="Configuración">
           <Settings size={26} />
         </button>

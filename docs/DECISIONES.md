@@ -199,3 +199,10 @@ los eventos de otro color en calendarios filtrados no avisan.
 Cada novedad entra en un grupo (por ejemplo, "lista Supermercado + quien agregó"); el grupo se manda 20 segundos
 después del primer cambio, en un solo aviso. Los recordatorios y cumpleaños se anotan en `notify_sent` para no
 repetirse aunque el servidor se reinicie.
+
+### 2026-12-01 · PIN por dispositivo: bloqueo en la app, PIN comprobado en el servidor
+El pedido fue que la niñera no vea la app en la tablet de casa. El PIN es opcional y de cada dispositivo (no del
+usuario). Bloqueada, la app tapa todo y solo muestra hora y fecha (o fotos, si se elige). El PIN se comprueba en
+el servidor (hash scrypt y límite de intentos) y un administrador lo puede quitar a distancia si se olvida. Es
+una protección para quien usa la pantalla, no para quien tenga acceso técnico al dispositivo: los datos para usar
+sin conexión siguen guardados en el navegador, como antes.

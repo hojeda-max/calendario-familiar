@@ -11,6 +11,7 @@ import { getSettings, saveSettings } from './settings.js';
 import { discoverCalendars, lastSyncAll, syncAll, syncCalendar } from './sync.js';
 import { getWeather } from './weather.js';
 import { deviceStatus } from './devices.js';
+import { lockInfo } from './lock.js';
 import { exportPhotos } from './photos.js';
 import { bucketConfigured, storageCheck } from './storage.js';
 
@@ -39,11 +40,11 @@ export async function apiRoutes(app: FastifyInstance) {
       q(`SELECT id, email, status, last_error FROM google_accounts ORDER BY id`),
       getVersion(),
       getOrgVersion(),
-      q('SELECT display, display_rev FROM sessions WHERE id = $1', [req.principal!.sessionId]),
+      q('SELECT display, display_rev, pin_hash, lock, lock_rev FROM sessions WHERE id = $1', [req.principal!.sessionId]),
     ]);
     return {
       principal: req.principal,
-      device: { display: device.rows[0]?.display ?? null, rev: device.rows[0]?.display_rev ?? 0 },
+      device: { display: device.rows[0]?.display ?? null, rev: device.rows[0]?.display_rev ?? 0, lock: lockInfo(device.rows[0]) },
       settings,
       members: members.rows,
       calendars: calendars.rows,
@@ -197,11 +198,12 @@ export async function apiRoutes(app: FastifyInstance) {
 
   app.get('/api/devices', { preHandler: requireAdmin }, async (req) => {
     const { rows } = await q(
-      `SELECT s.id, s.kind, s.name, s.user_agent, s.created_at, s.last_seen_at, u.email, s.display, s.status, s.status_at, s.command
+      `SELECT s.id, s.kind, s.name, s.user_agent, s.created_at, s.last_seen_at, u.email, s.display, s.status, s.status_at, s.command,
+              s.pin_hash, s.lock, s.lock_rev
          FROM sessions s LEFT JOIN users u ON u.id = s.user_id
         WHERE s.revoked_at IS NULL AND s.expires_at > now() ORDER BY s.last_seen_at DESC`,
     );
-    return { devices: rows.map((d) => ({ ...d, current: d.id === req.principal!.sessionId })) };
+    return { devices: rows.map(({ pin_hash, lock, lock_rev, ...d }) => ({ ...d, lock: lockInfo({ pin_hash, lock, lock_rev }), current: d.id === req.principal!.sessionId })) };
   });
   app.delete('/api/devices/:id', { preHandler: requireAdmin }, async (req) => {
     const { id } = z.object({ id: z.coerce.number() }).parse(req.params);

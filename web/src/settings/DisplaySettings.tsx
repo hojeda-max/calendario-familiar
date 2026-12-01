@@ -12,6 +12,8 @@ import { navigate } from '../lib/router';
 import { localTime } from '../lib/time';
 import type { FrameSettings, Settings } from '../lib/types';
 import { Button, Field, inputCls, Sheet, Toggle } from '../components/ui';
+import { RemoteLock } from './LockSettings';
+import type { LockConfig } from '../lib/lock';
 import { Segmented } from '../components/common';
 
 const Card = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
@@ -335,6 +337,7 @@ export interface DeviceRow {
   } | null;
   status_at: string | null;
   command: { type: string; at: string } | null;
+  lock?: LockConfig;
 }
 
 export const isOnline = (d: DeviceRow) => !!d.status_at && Date.now() - Date.parse(d.status_at) < 7 * 60_000;
@@ -346,6 +349,7 @@ export function deviceSummary(d: DeviceRow) {
   const parts: string[] = [];
   if (d.status?.showing && isOnline(d)) parts.push(`Muestra: ${SHOWING[d.status.showing] ?? d.status.showing}`);
   if (d.display?.mode) parts.push(MODE_LABEL[d.display.mode] ?? d.display.mode);
+  if (d.lock?.enabled) parts.push('Con PIN');
   return parts.join(' · ');
 }
 
@@ -434,6 +438,8 @@ export function DeviceSheet({ device, onClose, onChanged }: { device: DeviceRow;
             <Button onClick={() => command('identify', 'Identificar')}><ScanEye size={20} /> Identificar</Button>
           </div>
         </div>
+
+        <RemoteLock deviceId={device.id} initial={device.lock} onChanged={onChanged} />
 
         <Field label="Nombre del dispositivo">
           <input className={inputCls} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />

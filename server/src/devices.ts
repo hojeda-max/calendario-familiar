@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { q } from './db.js';
 import { clearSessionCache, requireAdmin, requireAuth } from './auth.js';
 import { HttpError } from './errors.js';
+import { lockInfo } from './lock.js';
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const displaySchema = z
@@ -54,8 +55,8 @@ const COMMANDS = ['reload', 'frame', 'calendar', 'identify', 'sync'] as const;
 export async function deviceRoutes(app: FastifyInstance) {
   // ---- El propio dispositivo ----
   app.get('/api/devices/me', { preHandler: requireAuth }, async (req) => {
-    const { rows } = await q('SELECT name, display, display_rev, command FROM sessions WHERE id = $1', [req.principal!.sessionId]);
-    return { name: rows[0]?.name, display: rows[0]?.display ?? null, rev: rows[0]?.display_rev ?? 0, command: rows[0]?.command ?? null };
+    const { rows } = await q('SELECT name, display, display_rev, command, pin_hash, lock, lock_rev FROM sessions WHERE id = $1', [req.principal!.sessionId]);
+    return { name: rows[0]?.name, display: rows[0]?.display ?? null, rev: rows[0]?.display_rev ?? 0, command: rows[0]?.command ?? null, lock: lockInfo(rows[0]) };
   });
 
   app.put('/api/devices/me/display', { preHandler: requireAuth }, async (req) => {
@@ -105,6 +106,6 @@ export async function deviceRoutes(app: FastifyInstance) {
 
 /** Datos que /api/status agrega para el dispositivo que pregunta. */
 export async function deviceStatus(sessionId: number) {
-  const { rows } = await q(`SELECT display_rev, command->>'id' AS command_id FROM sessions WHERE id = $1`, [sessionId]);
-  return { displayRev: rows[0]?.display_rev ?? 0, commandId: rows[0]?.command_id ?? null };
+  const { rows } = await q(`SELECT display_rev, lock_rev, command->>'id' AS command_id FROM sessions WHERE id = $1`, [sessionId]);
+  return { displayRev: rows[0]?.display_rev ?? 0, lockRev: rows[0]?.lock_rev ?? 0, commandId: rows[0]?.command_id ?? null };
 }
