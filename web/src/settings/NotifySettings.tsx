@@ -17,6 +17,10 @@ export interface NotifyPrefs {
   rewards: boolean;
   dates: boolean;
   datesBefore: number;
+  morning: boolean;
+  morningTime: string;
+  shoppingPending: boolean;
+  shoppingTime: string;
   quiet: boolean;
   quietFrom: string;
   quietTo: string;
@@ -174,6 +178,12 @@ export function NotifySettings() {
 
       <Card>
         <h3 className="mb-1 text-xl font-extrabold">📅 Calendario</h3>
+        <Row label="Resumen del día" hint="Los eventos de hoy, todos juntos, a la mañana." checked={p.morning} onChange={(v) => up({ morning: v })} />
+        {p.morning && (
+          <Field label="Hora del resumen">
+            <input type="time" className={inputCls} value={p.morningTime} onChange={(e) => e.target.value && up({ morningTime: e.target.value })} />
+          </Field>
+        )}
         <Row label="Eventos nuevos, cambiados o borrados" checked={p.events} onChange={(v) => up({ events: v })} />
         <Field label="Recordatorio antes de que empiece un evento">
           <select className={inputCls} value={p.reminder} onChange={(e) => up({ reminder: Number(e.target.value) })}>
@@ -191,6 +201,12 @@ export function NotifySettings() {
       <Card>
         <h3 className="mb-1 text-xl font-extrabold">🛒 Listas</h3>
         <Row label="Cosas nuevas en las listas de compras" checked={p.shopping} onChange={(v) => up({ shopping: v })} />
+        <Row label="Compras pendientes" hint="Una vez por día, lo que falta comprar (si hay algo)." checked={p.shoppingPending} onChange={(v) => up({ shoppingPending: v })} />
+        {p.shoppingPending && (
+          <Field label="Hora del recordatorio de compras">
+            <input type="time" className={inputCls} value={p.shoppingTime} onChange={(e) => e.target.value && up({ shoppingTime: e.target.value })} />
+          </Field>
+        )}
         <Field label="Tareas">
           <select className={inputCls} value={p.tasks} onChange={(e) => up({ tasks: e.target.value as NotifyPrefs['tasks'] })}>
             <option value="mine">Las que me asignan (y las de toda la familia)</option>
