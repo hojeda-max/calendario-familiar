@@ -8,7 +8,7 @@ import { useStore } from '../lib/store';
 import { useMinute } from '../lib/hooks';
 import { navigate } from '../lib/router';
 import { wake } from '../lib/display';
-import { useLock } from '../lib/lock';
+import { getLock, useLock } from '../lib/lock';
 import { localDate, localTime } from '../lib/time';
 import { progressOf, routineOnDay } from '../lib/routines';
 import { canSpeak, speak } from '../lib/speech';
@@ -87,7 +87,7 @@ function SummarySheet({ speakIt, onClose }: { speakIt: boolean; onClose: () => v
   const s = useDaySummary(day);
   useEffect(() => {
     if (speakIt && canSpeak()) {
-      const t = setTimeout(() => speak(`Buen día. ${s.title}. ${s.speech}`), 1200);
+      const t = setTimeout(() => !getLock().locked && speak(`Buen día. ${s.title}. ${s.speech}`), 1200);
       return () => clearTimeout(t);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

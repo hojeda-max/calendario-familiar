@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { api, OfflineError } from './api';
 import type { Bootstrap } from './types';
 import type { ServerStatus } from './store';
+import { stopSpeaking } from './speech';
 
 export interface LockConfig {
   enabled: boolean;
@@ -57,6 +58,8 @@ interface LockState {
 let st: LockState = { config: saved.config, locked: saved.config.enabled };
 const ls = new Set<() => void>();
 function set(p: Partial<LockState>) {
+  // Al bloquearse se corta cualquier lectura en voz alta (resumen del día, asistente…).
+  if (p.locked && !st.locked) stopSpeaking();
   st = { ...st, ...p };
   ls.forEach((l) => l());
 }
