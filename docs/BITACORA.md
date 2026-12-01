@@ -247,6 +247,13 @@
 ### Pendiente / ideas
 - La entrega real a un iPhone solo se puede probar en un iPhone: activar desde Configuración → Avisos y tocar "Probar".
 
+### Agregado (01/12/2026): resumen del día y compras pendientes
+- **Resumen del día** (7:30 de fábrica, cada persona elige la hora): un aviso con los eventos de hoy ("Todo el día:
+  Feria del libro · 09:00 Gimnasio…"), o "Hoy no hay eventos".
+- **Compras pendientes** (18 h de fábrica): una vez por día, lo que falta comprar en cada lista, solo si hay algo.
+- Ambos se reintentan si no llegan y se mandan hasta 3 horas tarde si el servidor estuvo reiniciándose.
+- Prueba nueva en `server/test/notify.test.ts` (16 en total; 63 del servidor en total).
+
 ## 2026-12-01 · PIN opcional por dispositivo
 
 ### Hecho

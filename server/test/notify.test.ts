@@ -158,7 +158,11 @@ test('cada persona activa los avisos en sus dispositivos y recibe el de prueba',
   assert.equal(info.prefs.reminder, 30);
   assert.equal(info.prefs.quiet, true);
   // Sin "no molestar" para que la prueba no dependa de la hora en que corre.
-  const prefs = { ...info.prefs, quiet: false };
+  assert.equal(info.prefs.morning, true);
+  assert.equal(info.prefs.shoppingPending, true);
+  // Sin "no molestar" ni resúmenes diarios para que la prueba no dependa de la hora en que corre
+  // (los resúmenes tienen su propia prueba).
+  const prefs = { ...info.prefs, quiet: false, morning: false, shoppingPending: false };
   assert.equal((await call(juli, 'PUT', '/api/notifications/prefs', { prefs, memberId: 2 })).status, 200);
   assert.equal((await call(admin, 'PUT', '/api/notifications/prefs', { prefs, memberId: 1 })).status, 200);
 });
@@ -309,7 +313,7 @@ test('cumpleaños: el mismo día y un día antes, a la mañana', async () => {
   const tomorrow = local(new Date(now.getTime() + 864e5)).date;
   await call(admin, 'PUT', '/api/special/cumple-juli', { title: 'Julieta', kind: 'birthday', date: `1990-${tomorrow.slice(5)}`, yearly: true });
   await call(admin, 'PUT', '/api/special/aniv', { title: 'Aniversario', kind: 'anniversary', date: `2015-${today.slice(5)}`, yearly: true });
-  await run();
+  await run(new Date(`${today}T06:00:00-03:00`)); // manda lo pendiente (a esa hora todavía no tocan las fechas)
   take(juliPhone);
   take(hernanPhone);
   // A las 7 todavía no; a las 9 sí.
@@ -321,6 +325,45 @@ test('cumpleaños: el mismo día y un día antes, a la mañana', async () => {
   assert.deepEqual(got, ['💐 ¡Hoy! Aniversario | Es hoy. Cumplen ' + (Number(today.slice(0, 4)) - 2015) + ' años.', '🎂 Cumpleaños de Julieta | Es mañana. Cumple ' + (Number(tomorrow.slice(0, 4)) - 1990) + ' años.'].sort());
   await run(at('10:00'));
   assert.equal(take(hernanPhone).length, 0);
+});
+
+test('resumen del día a la mañana y compras pendientes, una vez por día', async () => {
+  const prefs = (await call(admin, 'GET', '/api/notifications')).body.prefs;
+  await call(admin, 'PUT', '/api/notifications/prefs', { prefs: { ...prefs, allDayReminder: false, morning: true, morningTime: '07:30', shoppingPending: true, shoppingTime: '18:00' }, memberId: 1 });
+  const today = local(new Date()).date;
+  const at = (hm: string) => new Date(`${today}T${hm}:00-03:00`);
+  google.put('hernan@gmail.com', { id: 'gym', summary: 'Gimnasio', start: { dateTime: `${today}T09:00:00-03:00` }, end: { dateTime: `${today}T10:00:00-03:00` } });
+  const yesterday = local(new Date(Date.now() - 864e5)).date;
+  google.put('hernan@gmail.com', { id: 'guardia', summary: 'Guardia', start: { dateTime: `${yesterday}T23:00:00-03:00` }, end: { dateTime: `${today}T02:00:00-03:00` } });
+  google.put('hernan@gmail.com', { id: 'feria', summary: 'Feria del libro', start: { date: today }, end: { date: local(new Date(Date.now() + 2 * 864e5)).date } });
+  await call(admin, 'POST', '/api/sync');
+  await run(at('06:00'));
+  take(hernanPhone);
+  take(juliPhone);
+  await run(at('07:00'));
+  assert.equal(take(hernanPhone).length, 0);
+  await run(at('07:31'));
+  const m = take(hernanPhone);
+  assert.equal(m.length, 1, JSON.stringify(m));
+  assert.match(m[0].title, /^☀️ Hoy: \d+ eventos$/);
+  assert.match(m[0].body, /^Todo el día: Feria del libro\n/);
+  assert.match(m[0].body, /09:00 Gimnasio/);
+  assert.match(m[0].body, /Hasta las 02:00: Guardia/); // empezó ayer y sigue hoy
+  assert.equal(m[0].url, '/calendario');
+  await run(at('08:00'));
+  const again = take(hernanPhone);
+  assert.equal(again.length, 0, JSON.stringify(again)); // una sola vez por día
+  assert.equal(take(juliPhone).filter((x) => x.title.startsWith('☀️')).length, 0); // Julieta lo tiene apagado
+
+  await run(at('18:05'));
+  const c = take(hernanPhone);
+  assert.equal(c.length, 1);
+  assert.match(c[0].title, /^🛒 Faltan comprar \d+ cosas$/);
+  assert.match(c[0].body, /Leche/);
+  assert.doesNotMatch(c[0].body, /Pan/); // ya estaba tildado
+  await run(at('19:00'));
+  const again2 = take(hernanPhone);
+  assert.equal(again2.length, 0, JSON.stringify(again2));
 });
 
 test('preferencias: quien apaga un tipo de aviso deja de recibirlo', async () => {

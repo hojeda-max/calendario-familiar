@@ -15,7 +15,7 @@ import { q } from './db.js';
 import { requireAuth } from './auth.js';
 import { getSettings } from './settings.js';
 import { HttpError } from './errors.js';
-import { addDays, localDate } from './tz.js';
+import { addDays, localDate, zonedToUtc } from './tz.js';
 
 // ---------------- Preferencias ----------------
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -29,6 +29,10 @@ export const prefsSchema = z.object({
   rewards: z.boolean().default(true), // premio canjeado
   dates: z.boolean().default(true), // cumpleaños y aniversarios
   datesBefore: z.number().int().min(0).max(30).default(1), // también N días antes (0 = solo el mismo día)
+  morning: z.boolean().default(true), // resumen con los eventos del día
+  morningTime: hhmm.default('07:30'),
+  shoppingPending: z.boolean().default(true), // recordatorio de lo que falta comprar
+  shoppingTime: hhmm.default('18:00'),
   quiet: z.boolean().default(true), // no molestar de noche (los recordatorios sí llegan)
   quietFrom: hhmm.default('22:30'),
   quietTo: hhmm.default('07:00'),
@@ -479,6 +483,82 @@ export async function runScheduled(now = new Date()) {
           });
         }
       }
+    }
+  }
+
+  // 4) Resumen del día: los eventos de hoy, a la hora que eligió cada persona (hasta 3 horas tarde).
+  // Fecha del turno de un aviso diario a la hora `from`, si estamos dentro de las 3 horas siguientes
+  // (un turno de las 23:30 sigue vigente pasada la medianoche y cuenta como del día anterior).
+  const toMin = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3));
+  const slot = (from: string) => {
+    let d = toMin(hm) - toMin(from);
+    let day = today;
+    if (d < 0) {
+      d += 1440;
+      day = addDays(today, -1);
+    }
+    return d < 180 ? day : null;
+  };
+  const morningBy = new Map<string, Recipient[]>();
+  for (const p of people) {
+    const day = p.prefs.morning ? slot(p.prefs.morningTime) : null;
+    if (day) morningBy.set(day, [...(morningBy.get(day) ?? []), p]);
+  }
+  for (const [day, ppl] of morningBy) {
+    // Eventos que se ven ese día: de todo el día, o con horario que se superpone con el día (como el calendario).
+    const { rows } = await q(
+      `SELECT DISTINCT ON (COALESCE(e.ical_uid, e.google_id), e.start_at) e.summary, e.all_day, e.start_at, e.end_at
+         FROM events e JOIN calendars c ON c.id = e.calendar_id AND c.enabled AND NOT c.removed
+                       AND (c.only_color IS NULL OR e.color_id = c.only_color)
+        WHERE NOT e.is_master AND (
+              (e.all_day AND e.start_date <= $1 AND e.end_date > $1)
+           OR (NOT e.all_day AND e.start_at < $3 AND e.end_at > $2))
+        ORDER BY COALESCE(e.ical_uid, e.google_id), e.start_at`,
+      [day, zonedToUtc(day, '00:00', tz), zonedToUtc(addDays(day, 1), '00:00', tz)],
+    );
+    const dayStart = zonedToUtc(day, '00:00', tz).getTime();
+    const items = rows
+      .sort((a, b) => Number(b.all_day) - Number(a.all_day) || new Date(a.start_at).getTime() - new Date(b.start_at).getTime())
+      .map((r) =>
+        r.all_day
+          ? `Todo el día: ${r.summary}`
+          : new Date(r.start_at).getTime() < dayStart
+            ? `Hasta las ${hmNow(tz, new Date(r.end_at))}: ${r.summary}`
+            : `${hmNow(tz, new Date(r.start_at))} ${r.summary}`,
+      );
+    const payload: Payload = items.length
+      ? {
+          title: `☀️ Hoy: ${items.length === 1 ? '1 evento' : `${items.length} eventos`}`,
+          body: items.slice(0, 6).join('\n') + (items.length > 6 ? `\ny ${items.length - 6} más` : ''),
+          url: '/calendario',
+          tag: `morning-${day}`,
+        }
+      : { title: '☀️ Hoy no hay eventos', body: 'Día libre en el calendario.', url: '/calendario', tag: `morning-${day}` };
+    for (const p of ppl) sent += await sendOnce(`morning:${p.userId}:${day}`, p.userId, payload);
+  }
+
+  // 5) Compras pendientes: lo que falta comprar, una vez por día (solo si hay algo).
+  const shopPpl = people.flatMap((p) => {
+    const day = p.prefs.shoppingPending ? slot(p.prefs.shoppingTime) : null;
+    return day ? [{ p, day }] : [];
+  });
+  if (shopPpl.length) {
+    const { rows } = await q(
+      `SELECT l.name, l.icon, array_agg(i.name ORDER BY i.created_at) AS items
+         FROM shopping_items i JOIN shopping_lists l ON l.id = i.list_id
+        WHERE NOT i.checked GROUP BY l.id, l.name, l.icon, l.sort ORDER BY l.sort, l.name`,
+    );
+    const total = rows.reduce((n, r) => n + r.items.length, 0);
+    if (total) {
+      const line = (r: { name: string; items: string[] }) =>
+        `${rows.length > 1 ? r.name + ': ' : ''}${r.items.slice(0, 6).join(', ')}${r.items.length > 6 ? ` y ${r.items.length - 6} más` : ''}`;
+      const payload: Payload = {
+        title: `${rows.length === 1 ? rows[0].icon || '🛒' : '🛒'} Falta${total === 1 ? '' : 'n'} comprar ${total} cosa${total === 1 ? '' : 's'}`,
+        body: rows.slice(0, 4).map(line).join('\n'),
+        url: '/compras',
+        tag: `shop-pending-${today}`,
+      };
+      for (const { p, day } of shopPpl) sent += await sendOnce(`shop-pending:${p.userId}:${day}`, p.userId, payload);
     }
   }
 
