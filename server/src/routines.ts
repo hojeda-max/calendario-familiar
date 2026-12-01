@@ -11,6 +11,7 @@ import { requireAuth } from './auth.js';
 import { getSettings } from './settings.js';
 import { addDays, localDate } from './tz.js';
 import { HttpError } from './errors.js';
+import { actorOf, rewardNews, routineNews } from './notify.js';
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{3,64}$/);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -195,13 +196,21 @@ export async function routineRoutes(app: FastifyInstance) {
         if (complete && s.member_id && s.bonus > 0) {
           await award(c, { memberId: s.member_id, delta: s.bonus, reason: `Rutina completa: ${s.routine_title}`, icon: s.routine_icon ?? '🎉', source: 'routine', ref: routineRef, day: b.day, by: who(req) });
         }
-        return { ok: true, complete };
+        // Aviso a los adultos: solo cuando este paso fue el último que faltaba (no en reintentos).
+        let news = null;
+        if (complete && ins.rowCount) {
+          const bal = s.member_id ? await c.query('SELECT COALESCE(sum(delta),0)::int AS n FROM star_log WHERE member_id = $1', [s.member_id]) : null;
+          news = { routineId: s.routine_id, title: s.routine_title, icon: s.routine_icon, memberId: s.member_id, day: b.day, stars: bal?.rows[0].n ?? 0 };
+        }
+        return { ok: true, complete, news };
       }
       await c.query('DELETE FROM routine_checks WHERE step_id = $1 AND day = $2', [s.id, b.day]);
       if (s.member_id) await unaward(c, [stepRef, routineRef], s.member_id, b.day);
-      return { ok: true, complete: false };
+      return { ok: true, complete: false, news: null };
     });
-    return changed(r);
+    const { news, ...out } = r;
+    if (news) await routineNews(news, actorOf(req)).catch(() => {});
+    return changed(out);
   });
 
   // ---------------- Recompensas ----------------
@@ -243,9 +252,11 @@ export async function routineRoutes(app: FastifyInstance) {
       const bal = await c.query('SELECT COALESCE(sum(delta),0)::int AS n FROM star_log WHERE member_id = $1', [b.memberId]);
       if (bal.rows[0].n < rw.cost) throw new HttpError(400, `Faltan ${rw.cost - bal.rows[0].n} estrellas`);
       await award(c, { memberId: b.memberId, delta: -rw.cost, reason: rw.title, icon: rw.icon, source: 'reward', ref: `redeem:${b.ref}`, day: td, by: who(req) });
-      return { ok: true };
+      return { ok: true, news: { ref: b.ref, title: rw.title, icon: rw.icon, cost: rw.cost, memberId: b.memberId, left: bal.rows[0].n - rw.cost } };
     });
-    return changed(r);
+    const { news, ...out } = r as { ok: boolean; news?: Parameters<typeof rewardNews>[0] };
+    if (news) await rewardNews(news, actorOf(req)).catch(() => {});
+    return changed(out);
   });
 
   // Estrellas a mano (premio extra o corrección), solo adultos.

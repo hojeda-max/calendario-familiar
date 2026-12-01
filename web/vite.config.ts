@@ -50,7 +50,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png}', '**/nunito-latin-*.woff2'],
         navigateFallback: '/index.html',
-        importScripts: ['share-target.js'],
+        importScripts: ['share-target.js', 'push-sw.js'],
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
         // Fotos del marco: se guardan en el dispositivo para mostrarlas sin conexión (las más usadas).

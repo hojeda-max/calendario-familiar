@@ -311,6 +311,26 @@ const migrations: string[] = [
   ALTER TABLE tasks ADD COLUMN stars smallint NOT NULL DEFAULT 0;
   ALTER TABLE task_log ADD COLUMN stars smallint NOT NULL DEFAULT 0;
   `,
+  // 6: notificaciones al celular (Web Push). Una suscripción por dispositivo (sesión) y preferencias por persona.
+  `
+  CREATE TABLE push_subscriptions (
+    endpoint text PRIMARY KEY,
+    session_id int NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    user_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    p256dh text NOT NULL,
+    auth text NOT NULL,
+    device text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    last_ok_at timestamptz,
+    failures int NOT NULL DEFAULT 0,
+    last_error text
+  );
+  CREATE INDEX push_subscriptions_user ON push_subscriptions (user_id);
+  ALTER TABLE users ADD COLUMN notify jsonb;
+  ALTER TABLE users ADD COLUMN member_id int REFERENCES members(id) ON DELETE SET NULL;
+  -- Avisos programados ya enviados (recordatorios, cumpleaños), para no repetirlos.
+  CREATE TABLE notify_sent (key text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());
+  `,
 ];
 
 export async function migrate() {

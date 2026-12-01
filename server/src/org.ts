@@ -9,6 +9,7 @@ import { getSettings } from './settings.js';
 import { addDays, localDate } from './tz.js';
 import { HttpError } from './errors.js';
 import { award, unaward } from './routines.js';
+import { actorOf, shoppingNews, taskNews } from './notify.js';
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{3,64}$/);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -128,6 +129,7 @@ export async function orgRoutes(app: FastifyInstance) {
     const memberId = await memberOk(t.memberId);
     // Una tarea repetitiva necesita una fecha de referencia: si no tiene, arranca hoy.
     const due = t.dueDate ?? (t.repeat !== 'none' ? await today() : null);
+    const prev = await q('SELECT member_id FROM tasks WHERE id = $1', [p.id]);
     const { rows } = await q(
       `INSERT INTO tasks (id, title, description, icon, member_id, due_date, priority, repeat, stars)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
@@ -135,6 +137,8 @@ export async function orgRoutes(app: FastifyInstance) {
        RETURNING ${TASK_COLS}`,
       [p.id, t.title, t.description, t.icon ?? null, memberId, due, t.priority, t.repeat, t.stars],
     );
+    // Aviso: tarea nueva, o tarea que ahora es de otra persona.
+    if (!prev.rowCount || (memberId != null && prev.rows[0].member_id !== memberId)) await taskNews(rows[0], actorOf(req)).catch(() => {});
     return changed(rows[0]);
   });
 
@@ -247,10 +251,14 @@ export async function orgRoutes(app: FastifyInstance) {
       } else {
         await c.query(`UPDATE shopping_catalog SET category = $2 WHERE key = $1`, [key, b.category]);
       }
-      const { inserted: _i, ...item } = rows[0];
-      return item;
+      const { inserted, ...item } = rows[0];
+      return { item, inserted: Boolean(inserted) };
     });
-    return changed(r);
+    if (r.inserted && !b.checked) {
+      const l = await q('SELECT name, icon FROM shopping_lists WHERE id = $1', [b.listId]);
+      shoppingNews({ id: p.id, name: b.name, qty: b.qty, listId: b.listId, listName: l.rows[0]?.name ?? 'Compras', listIcon: l.rows[0]?.icon ?? null }, actorOf(req));
+    }
+    return changed(r.item);
   });
   app.delete('/api/shopping/items/:id', auth, async (req) => {
     const p = z.object({ id }).parse(req.params);

@@ -7,6 +7,7 @@ import { getSettings } from './settings.js';
 import { applyGoogleEvent, refreshInstances, syncCalendar, type CalendarRow } from './sync.js';
 import { addDays } from './tz.js';
 import { HttpError } from './errors.js';
+import { actorOf, eventNews, type Actor } from './notify.js';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -74,10 +75,10 @@ const writable = (c: CalendarRow) => c.access_role === 'owner' || c.access_role 
 const evPath = (cal: CalendarRow, id?: string) =>
   `/calendars/${encodeURIComponent(cal.google_id)}/events${id ? '/' + encodeURIComponent(id) : ''}`;
 
-async function applyAndRefresh(cal: CalendarRow, ev: any) {
+async function applyAndRefresh(cal: CalendarRow, ev: any, actor?: Actor | null) {
   const { timeZone } = await getSettings();
   const masters = new Set<string>();
-  await applyGoogleEvent(cal, ev, timeZone, { refreshMasters: masters });
+  await applyGoogleEvent(cal, ev, timeZone, { refreshMasters: masters, notify: actor !== undefined ? { actor } : undefined });
   for (const m of masters) await refreshInstances(cal, m, timeZone);
   await bumpVersion();
 }
@@ -141,7 +142,7 @@ export async function eventRoutes(app: FastifyInstance) {
         ev = await gapi(cal.account_id, evPath(cal, input.clientId)).catch(mapGoogleError);
       } else mapGoogleError(e);
     }
-    await applyAndRefresh(cal, ev);
+    await applyAndRefresh(cal, ev, actorOf(req));
     return { ok: true, googleId: ev.id };
   });
 
@@ -177,7 +178,7 @@ export async function eventRoutes(app: FastifyInstance) {
         // Con 'none' la serie deja de repetirse y queda un evento único.
         if (rec) body.recurrence = rec;
         const ev = await gapi(cal.account_id, evPath(cal, row.recurring_event_id), { method: 'PATCH', body });
-        await applyAndRefresh(cal, ev);
+        await applyAndRefresh(cal, ev, actorOf(req));
         return { ok: true };
       }
 
@@ -187,7 +188,7 @@ export async function eventRoutes(app: FastifyInstance) {
         if (rec) body.recurrence = rec;
       }
       let ev = await gapi(cal.account_id, evPath(cal, row.google_id), { method: 'PATCH', body, ifMatch: etag ?? row.etag ?? undefined });
-      await applyAndRefresh(cal, ev);
+      await applyAndRefresh(cal, ev, actorOf(req));
 
       // Cambio de integrante/calendario.
       if (input.calendarId !== row.calendar_id) {
@@ -223,6 +224,7 @@ export async function eventRoutes(app: FastifyInstance) {
     const cal = await loadCalendar(row.calendar_id);
     if (!writable(cal)) throw new HttpError(403, 'Ese calendario es de solo lectura');
     const target = scope === 'all' && row.recurring_event_id ? row.recurring_event_id : row.google_id;
+    const snap = (await q('SELECT * FROM events WHERE calendar_id = $1 AND google_id = $2', [cal.id, target])).rows[0] ?? row;
     try {
       await gapi(cal.account_id, evPath(cal, target), { method: 'DELETE' });
     } catch (e) {
@@ -230,6 +232,7 @@ export async function eventRoutes(app: FastifyInstance) {
     }
     await q('DELETE FROM events WHERE calendar_id = $1 AND (google_id = $2 OR recurring_event_id = $2)', [cal.id, target]);
     await bumpVersion();
+    await eventNews('deleted', snap, cal, actorOf(req));
     return { ok: true };
   });
 }

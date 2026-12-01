@@ -12,6 +12,7 @@ import { applyUpdate, useUpdateAvailable } from '../lib/pwa';
 import { DeviceSheet, DevIcon, deviceSummary, DisplayForm, FrameSettingsPanel, isOnline, type DeviceRow } from './DisplaySettings';
 import { hasFully, isStandalone } from '../lib/kiosk';
 import { AssistantSettings } from './AssistantSettings';
+import { NotifySettings } from './NotifySettings';
 
 const SECTIONS = [
   { id: 'general', label: 'General', admin: true },
@@ -20,6 +21,7 @@ const SECTIONS = [
   { id: 'marco', label: 'Fotos y marco', admin: true },
   { id: 'asistente', label: 'Rutinas y asistente', admin: true },
   { id: 'acceso', label: 'Usuarios y dispositivos', admin: true },
+  { id: 'avisos', label: 'Avisos', admin: false, users: true },
   { id: 'dispositivo', label: 'Este dispositivo', admin: false },
 ];
 
@@ -27,7 +29,7 @@ export function SettingsScreen() {
   const path = usePath();
   const role = useStore((s) => s.boot?.principal.role);
   const isAdmin = role === 'admin';
-  const sections = SECTIONS.filter((s) => isAdmin || !s.admin);
+  const sections = SECTIONS.filter((s) => (isAdmin || !s.admin) && !(s.users && role === 'device'));
   const current = path.split('/')[2] ?? (isAdmin ? 'general' : 'dispositivo');
   const sec = sections.find((s) => s.id === current) ?? sections[0];
   return (
@@ -47,7 +49,7 @@ export function SettingsScreen() {
         ))}
       </aside>
       <div className="scroll-y min-h-0 flex-1 rounded-3xl bg-surface p-4 shadow-soft sm:p-6">
-        {!isAdmin && sec.id !== 'dispositivo' ? null : (
+        {!isAdmin && sec.admin ? null : (
           <>
             {sec.id === 'general' && <General />}
             {sec.id === 'integrantes' && <Members />}
@@ -55,6 +57,7 @@ export function SettingsScreen() {
             {sec.id === 'marco' && <FrameSettingsPanel />}
             {sec.id === 'asistente' && <AssistantSettings />}
             {sec.id === 'acceso' && <Access />}
+            {sec.id === 'avisos' && <NotifySettings />}
             {sec.id === 'dispositivo' && <ThisDevice />}
           </>
         )}
