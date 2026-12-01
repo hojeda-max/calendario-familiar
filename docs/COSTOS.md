@@ -28,3 +28,5 @@ Notas:
   (aprobada por la familia el 30/11) tiene costo por uso: cada consulta cuesta fracciones de centavo; con unas pocas
   por día son ~0,20 USD/mes. El tope de 200 consultas diarias (`AI_DAILY_LIMIT`) evita sorpresas. Sin la clave, la
   app funciona igual sin esos botones.
+- Avisos al celular (01/12): **gratis**. Usan los servicios de avisos de Apple/Google incluidos en los navegadores;
+  no hay cuentas ni servicios nuevos.

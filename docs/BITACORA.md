@@ -216,3 +216,33 @@
 - Menú semanal por voz ("el lunes milanesas con puré") no se hizo: se puede sumar con el mismo patrón.
 - Compartir una nota de voz desde WhatsApp (Android) sigue abriendo "Agendar con una frase"; para listas se usa
   "Desde un audio" en Compras o Tareas.
+
+## Avisos al celular (01/12/2026)
+
+### Implementado
+- **Configuración → Avisos** (cada persona, desde su propio celular o computadora): botón "Activar avisos" que pide
+  el permiso y manda un aviso de prueba. En iPhone/iPad, si la app no está instalada, explica cómo hacer "Agregar a
+  inicio" (Apple solo permite avisos así, desde iOS 16.4). La tablet del hogar no muestra la sección ni recibe avisos.
+- Qué se avisa (cada persona elige; todo activado de fábrica):
+  - **Calendario**: eventos nuevos, cambiados o borrados, desde la app o desde Google Calendar; recordatorio antes de
+    que empiece (30 min de fábrica; 10, 15, 30, 60 o 120); eventos de todo el día a las 8.
+  - **Listas**: cosas nuevas en las listas de compras; tareas asignadas a mí (o todas, o ninguna). Las tareas sin
+    responsable o de "Familia" le llegan a todos.
+  - **Rutinas y premios**: cuando Magnolia completa una rutina o canjea un premio.
+  - **Cumpleaños y aniversarios**: el mismo día a las 9 y, opcional, 1, 2, 3 o 7 días antes.
+  - **No molestar de noche** (22:30 a 7 de fábrica): las novedades de la noche no se avisan; los recordatorios sí.
+- Quien hace un cambio no recibe aviso de su propio cambio. Varias novedades seguidas (por ejemplo, una lista
+  dictada) llegan juntas en un solo aviso a los 20 segundos ("Leche, Pan, Yerba, Tomates y 2 más · Julieta").
+- Tocar el aviso abre la pantalla que corresponde (Calendario, Compras, Tareas, Rutinas, Fechas).
+
+### Verificado
+- 13 pruebas del servidor (`server/test/notify.test.ts`) contra un servicio de avisos simulado que exige la firma
+  VAPID y descifra cada aviso como lo haría un celular: grupos, preferencias, autor excluido, la tablet sin acceso,
+  primera sincronización sin avisos, eco de Google sin duplicar, cambios desde Google, recordatorios una sola vez,
+  cumpleaños a las 9, dispositivo dado de baja (410) borrado solo y sesión cerrada sin avisos. Las 47 anteriores
+  siguen pasando.
+- Prueba en Chromium (`server/test/e2e-notify.ts`): pantalla de Avisos en la computadora (guarda preferencias), el
+  service worker muestra el aviso y al tocarlo abre Compras, iPhone sin instalar (instrucciones) y tablet sin sección.
+
+### Pendiente / ideas
+- La entrega real a un iPhone solo se puede probar en un iPhone: activar desde Configuración → Avisos y tocar "Probar".
