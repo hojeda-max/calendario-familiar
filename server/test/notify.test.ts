@@ -40,7 +40,7 @@ async function call(jar: Jar, method: string, path: string, body?: unknown, ua?:
 }
 
 // ---- "Celulares" simulados: cada uno tiene sus claves y una dirección en el servicio de avisos ----
-interface Phone { name: string; ecdh: ReturnType<typeof createECDH>; auth: Buffer; inbox: any[]; headers: any[]; gone?: boolean }
+interface Phone { name: string; ecdh: ReturnType<typeof createECDH>; auth: Buffer; inbox: any[]; headers: any[]; gone?: boolean; failOnce?: boolean }
 const phones = new Map<string, Phone>();
 function phone(name: string): Phone {
   const ecdh = createECDH('prime256v1');
@@ -74,6 +74,10 @@ before(async () => {
       const name = req.url!.split('/').pop()!;
       const p = phones.get(name);
       if (!p || p.gone) return res.writeHead(410).end();
+      if (p.failOnce) {
+        p.failOnce = false;
+        return res.writeHead(503).end();
+      }
       // Lo mismo que exige Apple: firma VAPID con "sub" y cuerpo cifrado aes128gcm.
       assert.match(String(req.headers.authorization), /^vapid t=.+, k=.+/);
       assert.equal(req.headers['content-encoding'], 'aes128gcm');
@@ -326,6 +330,38 @@ test('preferencias: quien apaga un tipo de aviso deja de recibirlo', async () =>
   await call(admin, 'PUT', '/api/shopping/items/item-x', { listId: 'super', name: 'Fideos' });
   await run();
   assert.equal(take(juliPhone).length, 0);
+});
+
+test('calendario: cambiar solo cómo se repite un evento también avisa', async () => {
+  const s = new Date(Date.now() + 2 * 864e5);
+  google.put('hernan@gmail.com', { id: 'natacion', summary: 'Natación', start: { dateTime: s.toISOString() }, end: { dateTime: new Date(s.getTime() + 3600e3).toISOString() }, recurrence: ['RRULE:FREQ=WEEKLY'] });
+  await call(admin, 'POST', '/api/sync');
+  await run();
+  assert.equal(take(hernanPhone)[0]?.title, '📅 Nuevo evento');
+  google.put('hernan@gmail.com', { id: 'natacion', recurrence: ['RRULE:FREQ=DAILY'] });
+  await call(admin, 'POST', '/api/sync');
+  await run();
+  const got = take(hernanPhone);
+  assert.equal(got.length, 1);
+  assert.equal(got[0].title, '✏️ Evento cambiado');
+  assert.match(got[0].body, /^Natación \(se repite\)/);
+});
+
+test('un recordatorio que no se pudo entregar se reintenta', async () => {
+  const s = new Date(Math.ceil((Date.now() + 22 * 60e3) / 60e3) * 60e3);
+  google.put('hernan@gmail.com', { id: 'dentista', summary: 'Dentista', start: { dateTime: s.toISOString() }, end: { dateTime: new Date(s.getTime() + 3600e3).toISOString() } });
+  await call(admin, 'POST', '/api/sync');
+  await run(new Date(Date.now() - 3600e3)); // manda la novedad; a esa hora todavía no tocaba el recordatorio
+  take(hernanPhone);
+  hernanPhone.failOnce = true; // el servicio de avisos responde 503 una vez
+  await run();
+  assert.equal(take(hernanPhone).length, 0);
+  await run();
+  const got = take(hernanPhone);
+  assert.equal(got.length, 1);
+  assert.equal(got[0].title, '⏰ Dentista');
+  await run();
+  assert.equal(take(hernanPhone).length, 0);
 });
 
 test('varios dispositivos por persona; un dispositivo dado de baja se borra solo', async () => {

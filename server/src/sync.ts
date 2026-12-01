@@ -152,7 +152,7 @@ export async function applyGoogleEvent(
 
 async function snapshot(calId: number, googleId: string): Promise<(EventSnap & { etag: string | null }) | null> {
   const { rows } = await q(
-    `SELECT google_id, ical_uid, summary, location, description, all_day, start_at, end_at, start_date, is_master, recurring_event_id, color_id, etag
+    `SELECT google_id, ical_uid, summary, location, description, all_day, start_at, end_at, start_date, is_master, recurring_event_id, color_id, etag, recurrence
        FROM events WHERE calendar_id = $1 AND google_id = $2`,
     [calId, googleId],
   );

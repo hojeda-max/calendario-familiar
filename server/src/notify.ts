@@ -258,6 +258,7 @@ export interface EventSnap {
   is_master: boolean;
   recurring_event_id: string | null;
   color_id: string | null;
+  recurrence?: string[] | null;
 }
 
 /** Evento creado, cambiado o borrado (desde la app o desde Google Calendar). */
@@ -298,6 +299,7 @@ export function eventDiffers(a: EventSnap, b: EventSnap) {
     (a.location ?? '') !== (b.location ?? '') ||
     (a.description ?? '') !== (b.description ?? '') ||
     a.all_day !== b.all_day ||
+    (a.recurrence ?? []).join('\n') !== (b.recurrence ?? []).join('\n') ||
     new Date(a.start_at).getTime() !== new Date(b.start_at).getTime() ||
     new Date(a.end_at).getTime() !== new Date(b.end_at).getTime()
   );
@@ -373,6 +375,13 @@ async function onceFor(key: string) {
   const r = await q(`INSERT INTO notify_sent (key) VALUES ($1) ON CONFLICT DO NOTHING`, [key]);
   return (r.rowCount ?? 0) > 0;
 }
+/** Manda un aviso programado una sola vez; si no llegó a ningún dispositivo, se reintenta en el próximo minuto. */
+async function sendOnce(key: string, userId: number, p: Payload, opts?: { urgency?: 'normal' | 'high'; ttl?: number }) {
+  if (!(await onceFor(key))) return 0;
+  const n = await sendToUser(userId, p, opts);
+  if (!n) await q('DELETE FROM notify_sent WHERE key = $1', [key]);
+  return n;
+}
 
 function nextYearly(date: string, today: string) {
   const y = Number(today.slice(0, 4));
@@ -408,9 +417,9 @@ export async function runScheduled(now = new Date()) {
         const R = p.prefs.reminder;
         // Se avisa al entrar en la ventana; si el servidor estuvo apagado, hasta 10 minutos tarde.
         if (!R || mins > R || mins < Math.max(0, R - 10)) continue;
-        if (!(await onceFor(`rem:${p.userId}:${ev.ical_uid ?? ev.google_id}:${new Date(ev.start_at).toISOString()}`))) continue;
         const when = mins <= 1 ? 'Empieza ahora' : mins < 60 ? `En ${mins} minutos` : `A las ${hmNow(tz, new Date(ev.start_at))}`;
-        sent += await sendToUser(
+        sent += await sendOnce(
+          `rem:${p.userId}:${ev.ical_uid ?? ev.google_id}:${new Date(ev.start_at).toISOString()}`,
           p.userId,
           { title: `⏰ ${ev.summary}`, body: `${when}${ev.location ? ' · ' + ev.location : ''}`, url: '/calendario', tag: `rem-${ev.id}` },
           { urgency: 'high', ttl: 1800 },
@@ -433,8 +442,7 @@ export async function runScheduled(now = new Date()) {
       );
       if (rows.length) {
         for (const p of ppl) {
-          if (!(await onceFor(`allday:${p.userId}:${today}`))) continue;
-          sent += await sendToUser(p.userId, {
+          sent += await sendOnce(`allday:${p.userId}:${today}`, p.userId, {
             title: rows.length === 1 ? `📅 Hoy: ${rows[0].summary}` : `📅 Hoy, todo el día`,
             body: rows.length === 1 ? 'Evento de todo el día' : rows.map((r) => r.summary).join(' · '),
             url: '/calendario',
@@ -461,8 +469,7 @@ export async function runScheduled(now = new Date()) {
         for (const p of ppl) {
           const days = next === today ? 0 : p.prefs.datesBefore > 0 && next === addDays(today, p.prefs.datesBefore) ? p.prefs.datesBefore : -1;
           if (days < 0) continue;
-          if (!(await onceFor(`date:${p.userId}:${d.id}:${next}:${days}`))) continue;
-          sent += await sendToUser(p.userId, {
+          sent += await sendOnce(`date:${p.userId}:${d.id}:${next}:${days}`, p.userId, {
             title: days === 0 ? `${icon} ¡Hoy! ${label}` : `${icon} ${label}`,
             body:
               (days === 0 ? 'Es hoy.' : days === 1 ? 'Es mañana.' : `Faltan ${days} días.`) +
