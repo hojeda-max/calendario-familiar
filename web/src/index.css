@@ -218,3 +218,16 @@ button {
   .confetti, .star-fly, .anim-bounce { animation: none; }
   .confetti { display: none; }
 }
+
+/* Pantalla de bloqueo: sacudón cuando el PIN es incorrecto. */
+@keyframes lock-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-12px); }
+  40%, 80% { transform: translateX(12px); }
+}
+.lock-shake {
+  animation: lock-shake 0.4s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lock-shake { animation: none; }
+}
