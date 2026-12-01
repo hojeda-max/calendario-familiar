@@ -333,6 +333,8 @@ test('resumen del día a la mañana y compras pendientes, una vez por día', asy
   const today = local(new Date()).date;
   const at = (hm: string) => new Date(`${today}T${hm}:00-03:00`);
   google.put('hernan@gmail.com', { id: 'gym', summary: 'Gimnasio', start: { dateTime: `${today}T09:00:00-03:00` }, end: { dateTime: `${today}T10:00:00-03:00` } });
+  const yesterday = local(new Date(Date.now() - 864e5)).date;
+  google.put('hernan@gmail.com', { id: 'guardia', summary: 'Guardia', start: { dateTime: `${yesterday}T23:00:00-03:00` }, end: { dateTime: `${today}T02:00:00-03:00` } });
   google.put('hernan@gmail.com', { id: 'feria', summary: 'Feria del libro', start: { date: today }, end: { date: local(new Date(Date.now() + 2 * 864e5)).date } });
   await call(admin, 'POST', '/api/sync');
   await run(at('06:00'));
@@ -346,6 +348,7 @@ test('resumen del día a la mañana y compras pendientes, una vez por día', asy
   assert.match(m[0].title, /^☀️ Hoy: \d+ eventos$/);
   assert.match(m[0].body, /^Todo el día: Feria del libro\n/);
   assert.match(m[0].body, /09:00 Gimnasio/);
+  assert.match(m[0].body, /Hasta las 02:00: Guardia/); // empezó ayer y sigue hoy
   assert.equal(m[0].url, '/calendario');
   await run(at('08:00'));
   const again = take(hernanPhone);
