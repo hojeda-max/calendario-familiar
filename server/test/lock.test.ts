@@ -6,7 +6,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import pg from 'pg';
 
 const DB = (process.env.TEST_DATABASE_URL ?? 'postgres://cal:cal@localhost:5432/cal_test').replace(/\/[^/]+$/, '/cal_lock_test');
-const PORT = 8121;
+const PORT = 8131;
 const BASE = `http://localhost:${PORT}`;
 let server: ChildProcess;
 

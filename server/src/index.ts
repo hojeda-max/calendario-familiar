@@ -22,6 +22,7 @@ import { lockRoutes } from './lock.js';
 import { bucketConfigured, checkStorage } from './storage.js';
 import { startScheduler } from './sync.js';
 import { installErrorHandler } from './errors.js';
+import { flushAll, initPush, notifyRoutes, startNotifyScheduler } from './notify.js';
 
 const app = Fastify({
   logger: { level: 'warn' },
@@ -61,6 +62,7 @@ await app.register(transcribeRoutes);
 await app.register(shareFallbackRoutes);
 await photoRoutes(app);
 await deviceRoutes(app);
+await notifyRoutes(app);
 await lockRoutes(app);
 
 // Frontend compilado (web/dist).
@@ -83,15 +85,18 @@ if (webDist) {
 
 await migrate();
 await seed();
+await initPush().catch((e) => console.warn('Notificaciones: no se pudieron preparar', e?.message ?? e));
 await app.listen({ port: config.port, host: '0.0.0.0' });
 console.log(`Calendario familiar escuchando en ${config.port} · Google ${googleConfigured() ? 'configurado' : 'SIN configurar'}`);
 if (googleConfigured()) startScheduler();
 startAutomations();
+startNotifyScheduler();
 checkAiKey();
 checkTranscribeKey();
 checkStorage().then(() => console.log(`Fotos: ${bucketConfigured() ? 'bucket' : 'base de datos'}`));
 
 const shutdown = async () => {
+  await flushAll().catch(() => {});
   await app.close();
   process.exit(0);
 };

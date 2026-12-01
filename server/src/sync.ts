@@ -12,6 +12,7 @@ import { q, tx, bumpVersion } from './db.js';
 import { gapi, GoogleApiError, GoogleAuthError } from './google.js';
 import { getSettings } from './settings.js';
 import { zonedToUtc } from './tz.js';
+import { eventDiffers, eventNews, type Actor, type EventSnap } from './notify.js';
 
 const WINDOW_PAST_DAYS = 120;
 const WINDOW_FUTURE_DAYS = 400;
@@ -117,9 +118,17 @@ export async function refreshInstances(cal: CalendarRow, masterId: string, tz: s
 }
 
 /** Aplica un evento recibido de Google (por sync o como respuesta a una escritura). */
-export async function applyGoogleEvent(cal: CalendarRow, ev: any, tz: string, opts: { refreshMasters: Set<string> }) {
+export async function applyGoogleEvent(
+  cal: CalendarRow,
+  ev: any,
+  tz: string,
+  opts: { refreshMasters: Set<string>; notify?: { actor: Actor | null } },
+) {
+  // Para avisar de la novedad se mira cómo estaba el evento antes (si ya lo teníamos).
+  const before = opts.notify ? await snapshot(cal.id, ev.id) : null;
   if (ev.status === 'cancelled') {
     await removeEvent(dbq, cal, ev.id);
+    if (before && opts.notify) await eventNews('deleted', before, cal, opts.notify.actor);
     return;
   }
   // Los eventos sin fecha de inicio (raros) no se pueden mostrar.
@@ -131,6 +140,23 @@ export async function applyGoogleEvent(cal: CalendarRow, ev: any, tz: string, op
   }
   await upsert(dbq, cal, ev, tz);
   if (isMaster) opts.refreshMasters.add(ev.id);
+  if (opts.notify) {
+    // Si el etag es el mismo, es el eco de un cambio que ya conocíamos (por ejemplo, uno hecho desde la app).
+    if (before && before.etag && before.etag === ev.etag) return;
+    const after = await snapshot(cal.id, ev.id);
+    if (!after) return;
+    if (!before) await eventNews('created', after, cal, opts.notify.actor);
+    else if (eventDiffers(before, after)) await eventNews('updated', after, cal, opts.notify.actor);
+  }
+}
+
+async function snapshot(calId: number, googleId: string): Promise<(EventSnap & { etag: string | null }) | null> {
+  const { rows } = await q(
+    `SELECT google_id, ical_uid, summary, location, description, all_day, start_at, end_at, start_date, is_master, recurring_event_id, color_id, etag, recurrence
+       FROM events WHERE calendar_id = $1 AND google_id = $2`,
+    [calId, googleId],
+  );
+  return rows[0] ?? null;
 }
 
 const running = new Map<number, Promise<SyncResult>>();
@@ -181,7 +207,8 @@ async function doSync(calId: number): Promise<SyncResult> {
         throw e;
       }
       for (const ev of page.items ?? []) {
-        await applyGoogleEvent(cal, ev, tz, { refreshMasters });
+        // En una sincronización completa (primera vez o token vencido) no se avisa: no son novedades.
+        await applyGoogleEvent(cal, ev, tz, { refreshMasters, notify: full ? undefined : { actor: null } });
         changed++;
       }
       pageToken = page.nextPageToken;

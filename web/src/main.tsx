@@ -5,6 +5,7 @@ import App from './App';
 import { init, startDemo } from './lib/store';
 import { setupPWA } from './lib/pwa';
 import { setupDisplay } from './lib/display';
+import { setupPushNavigation } from './lib/push';
 import { setupLock } from './lib/lock';
 
 createRoot(document.getElementById('root')!).render(
@@ -20,6 +21,7 @@ if (import.meta.env.VITE_PREVIEW === '1') {
 } else {
   init();
   setupPWA();
+  setupPushNavigation();
 }
 
 // Recarga preventiva diaria de madrugada (4 a 5 h) para la tablet que queda siempre encendida:

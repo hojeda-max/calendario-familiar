@@ -7,6 +7,9 @@ import { bumpOrgVersion, q, tx } from './db.js';
 import { getSettings } from './settings.js';
 import { addDays, localDate } from './tz.js';
 import { weekStart } from './routines.js';
+import { shoppingNews, taskNews } from './notify.js';
+
+const ASISTENTE = { userId: null, name: 'Asistente' };
 
 const catalogKey = (name: string) =>
   name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
@@ -22,7 +25,7 @@ async function once(key: string, fn: () => Promise<boolean>) {
 /** Agrega a la primera lista los ingredientes del menú de la semana que empieza en `start`. Devuelve cuántos agregó. */
 export async function shoppingFromMenu(start: string) {
   return tx(async (c) => {
-    const list = await c.query('SELECT id FROM shopping_lists ORDER BY sort, created_at LIMIT 1');
+    const list = await c.query('SELECT id, name, icon FROM shopping_lists ORDER BY sort, created_at LIMIT 1');
     if (!list.rowCount) return 0;
     const listId = list.rows[0].id;
     const ing = await c.query<{ ingredients: string[] }>(
@@ -37,9 +40,9 @@ export async function shoppingFromMenu(start: string) {
       if (!key || have.has(key)) continue;
       have.add(key);
       const cat = await c.query<{ category: string }>('SELECT category FROM shopping_catalog WHERE key = $1', [key]);
-      await c.query(`INSERT INTO shopping_items (id, list_id, name, category) VALUES ($1,$2,$3,$4)`, [
-        `auto-${start}-${added}-${Math.random().toString(36).slice(2, 8)}`, listId, name, cat.rows[0]?.category ?? 'otros',
-      ]);
+      const itemId = `auto-${start}-${added}-${Math.random().toString(36).slice(2, 8)}`;
+      await c.query(`INSERT INTO shopping_items (id, list_id, name, category) VALUES ($1,$2,$3,$4)`, [itemId, listId, name, cat.rows[0]?.category ?? 'otros']);
+      shoppingNews({ id: itemId, name, qty: '', listId, listName: list.rows[0].name, listIcon: list.rows[0].icon }, ASISTENTE);
       added++;
     }
     return added;
@@ -66,10 +69,12 @@ export async function birthdayTasks(today: string, daysBefore: number) {
     const did = await once(`auto:bday:${b.id}:${next.slice(0, 4)}`, async () => {
       const title = /^cumple/i.test(b.title) ? `Regalo: ${b.title}` : `Regalo para ${b.title}`;
       const due = next > today ? addDays(next, -1) : today;
-      await q(
+      const taskId = `bday-${b.id}-${next.slice(0, 4)}`.slice(0, 64);
+      const ins = await q(
         `INSERT INTO tasks (id, title, description, icon, member_id, due_date, priority) VALUES ($1,$2,$3,'🎁',NULL,$4,2) ON CONFLICT (id) DO NOTHING`,
-        [`bday-${b.id}-${next.slice(0, 4)}`.slice(0, 64), title, 'Creada automáticamente por el asistente.', due],
+        [taskId, title, 'Creada automáticamente por el asistente.', due],
       );
+      if (ins.rowCount) await taskNews({ id: taskId, title, icon: '🎁', member_id: null, due_date: due }, ASISTENTE).catch(() => {});
       return true;
     });
     if (did) created++;

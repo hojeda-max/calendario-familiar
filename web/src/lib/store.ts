@@ -6,6 +6,7 @@ import { idbClear, idbGet, idbSet } from './idb';
 import type { Bootstrap, CalEvent, EventInput } from './types';
 import { demoBootstrap, demoEvents } from './demo';
 import { addDays, localDate, startOfWeek, zonedToUtc } from './time';
+import { resyncPush } from './push';
 
 export interface Toast {
   id: number;
@@ -230,6 +231,7 @@ function applyBoot(raw: Bootstrap) {
   set({ boot, status: 'ready', googleConfigured: boot.googleConfigured, needsReauth: boot.accounts.filter((a) => a.status !== 'ok').length });
   idbSet('boot', boot);
   bootHook?.(boot);
+  resyncPush(boot.principal.kind);
 }
 
 export async function refreshBoot() {

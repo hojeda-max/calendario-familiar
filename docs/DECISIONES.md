@@ -176,6 +176,30 @@ Claude Haiku (misma clave y mismo tope diario de 200 consultas; sin costo nuevo)
 confirmar. El dictado de listas sigue escuchando entre pausas (se vuelve a arrancar el reconocimiento del navegador
 hasta tocar ■, máximo 3 minutos, y se corta si el navegador termina 3 veces seguidas sin texto).
 
+### 2026-12-01 · Avisos con Web Push estándar, sin servicios pagos
+Los avisos usan Web Push (el mismo mecanismo que Apple, Google y Mozilla ofrecen gratis a las apps web instaladas).
+Se descartaron Firebase Cloud Messaging, OneSignal y similares: suman cuentas y scripts de terceros sin ventaja para
+una sola familia. Las claves VAPID se generan solas la primera vez y se guardan cifradas en `meta` (o se fijan con
+`VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`). El pedido se arma con `web-push` y se envía con `fetch`; si el servicio
+responde 404/410 la suscripción se borra.
+
+### 2026-12-01 · Avisos por persona, nunca a la tablet del hogar
+Las preferencias viven en `users.notify` (y `users.member_id` dice qué integrante es cada persona, para las tareas).
+Cada dispositivo suscripto queda atado a su sesión (`push_subscriptions.session_id`): cerrar sesión o revocar el
+dispositivo corta los avisos. Las sesiones de dispositivo (tablet) no pueden suscribirse, para que lo que se ve en
+casa no dependa de quién la use.
+
+### 2026-12-01 · Novedades del calendario a partir del cambio real
+Al aplicar un evento de Google se compara con la copia local: si el etag es el mismo es el eco de un cambio ya
+conocido (por ejemplo, hecho desde la app) y no se avisa; si solo cambió algo sin importancia (no título, horario,
+lugar ni descripción) tampoco. La sincronización completa (primera vez o token vencido) nunca avisa. Los feriados y
+los eventos de otro color en calendarios filtrados no avisan.
+
+### 2026-12-01 · Novedades agrupadas
+Cada novedad entra en un grupo (por ejemplo, "lista Supermercado + quien agregó"); el grupo se manda 20 segundos
+después del primer cambio, en un solo aviso. Los recordatorios y cumpleaños se anotan en `notify_sent` para no
+repetirse aunque el servidor se reinicie.
+
 ### 2026-12-01 · PIN por dispositivo: bloqueo en la app, PIN comprobado en el servidor
 El pedido fue que la niñera no vea la app en la tablet de casa. El PIN es opcional y de cada dispositivo (no del
 usuario). Bloqueada, la app tapa todo y solo muestra hora y fecha (o fotos, si se elige). El PIN se comprueba en
