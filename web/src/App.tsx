@@ -19,6 +19,7 @@ import { AssistantScreen } from './screens/AssistantScreen';
 import { Automations } from './components/Automations';
 import { DisplayLayer } from './components/Ambient';
 import { isNightAt } from './lib/display';
+import { LockScreen } from './components/LockScreen';
 
 /** Aplica el tema (claro/oscuro) y el tamaño de texto de este dispositivo. */
 function useTheme() {
@@ -68,6 +69,7 @@ export default function App() {
       <DisplayLayer />
       <Automations />
       <Toasts />
+      <LockScreen />
     </>
   );
 }

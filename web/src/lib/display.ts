@@ -7,6 +7,7 @@ import { getPrefs, homeDeviceDisplay, onDisplayChange, pickDisplay, setPrefs, ty
 import { forceSync, getState, setHooks, toast, type ServerStatus } from './store';
 import type { Bootstrap, Photo, PhotosData, Settings } from './types';
 import { localTime } from './time';
+import { lockOnBoot, lockOnStatus } from './lock';
 import { navigate } from './router';
 import { getOrgData } from './org';
 import { battery, enterFullscreen, hasFully, isStandalone, keepScreenAwake, onMotion, setBrightness, setScreenPower, wakeLockActive } from './kiosk';
@@ -191,6 +192,7 @@ async function pushProfile() {
 }
 
 function adoptBoot(boot: Bootstrap) {
+  if (!getState().demo) lockOnBoot(boot);
   if (getState().demo || !boot.device) return recompute();
   if (boot.device.display) {
     if (boot.device.rev !== knownRev) {
@@ -221,6 +223,7 @@ let lastCmd = (() => {
 })();
 let fetchingMe = false;
 async function onStatus(s: ServerStatus) {
+  lockOnStatus(s);
   if (Object.keys(pending).length) await pushProfile();
   const needProfile = s.displayRev !== undefined && s.displayRev !== knownRev && !Object.keys(pending).length;
   const needCmd = !!s.commandId && s.commandId !== lastCmd;

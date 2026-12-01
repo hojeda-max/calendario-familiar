@@ -311,6 +311,12 @@ const migrations: string[] = [
   ALTER TABLE tasks ADD COLUMN stars smallint NOT NULL DEFAULT 0;
   ALTER TABLE task_log ADD COLUMN stars smallint NOT NULL DEFAULT 0;
   `,
+  // 6: PIN opcional de cada dispositivo (pantalla de bloqueo).
+  `
+  ALTER TABLE sessions ADD COLUMN pin_hash text;
+  ALTER TABLE sessions ADD COLUMN lock jsonb;
+  ALTER TABLE sessions ADD COLUMN lock_rev int NOT NULL DEFAULT 0;
+  `,
 ];
 
 export async function migrate() {

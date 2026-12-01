@@ -8,6 +8,7 @@ import { useStore } from '../lib/store';
 import { useMinute } from '../lib/hooks';
 import { navigate } from '../lib/router';
 import { wake } from '../lib/display';
+import { useLock } from '../lib/lock';
 import { localDate, localTime } from '../lib/time';
 import { progressOf, routineOnDay } from '../lib/routines';
 import { canSpeak, speak } from '../lib/speech';
@@ -45,6 +46,8 @@ export function Automations() {
   const routinesOn = Boolean(isHome && a?.routinePrompt && boot?.settings.modules.routines);
   const routines = useRoutines(routinesOn);
   const [summary, setSummary] = useState(false);
+  // Con la app bloqueada no se muestra ni se lee en voz alta el resumen (se muestra si la desbloquean a tiempo).
+  const { locked } = useLock();
 
   useEffect(() => {
     if (!boot || !a || !isHome) return;
@@ -62,11 +65,11 @@ export function Automations() {
         if (boot.settings.stars.speak && canSpeak()) speak(`¡Hora de la ${pending[0].title.toLowerCase()}${who ? `, ${who.name}` : ''}!`);
       }
     }
-    if (a.dailySummary && boot.settings.modules.assistant && due(hm, a.summaryTime) && !firedToday('summary', day)) {
+    if (!locked && a.dailySummary && boot.settings.modules.assistant && due(hm, a.summaryTime) && !firedToday('summary', day)) {
       wake();
       setSummary(true);
     }
-  }, [now, Boolean(routines), a, isHome]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [now, Boolean(routines), a, isHome, locked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!summary) return;

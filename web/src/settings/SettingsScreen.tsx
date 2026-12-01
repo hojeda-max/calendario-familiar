@@ -12,6 +12,7 @@ import { applyUpdate, useUpdateAvailable } from '../lib/pwa';
 import { DeviceSheet, DevIcon, deviceSummary, DisplayForm, FrameSettingsPanel, isOnline, type DeviceRow } from './DisplaySettings';
 import { hasFully, isStandalone } from '../lib/kiosk';
 import { AssistantSettings } from './AssistantSettings';
+import { ThisDeviceLock } from './LockSettings';
 
 const SECTIONS = [
   { id: 'general', label: 'General', admin: true },
@@ -671,6 +672,7 @@ function ThisDevice() {
         {isStandalone() ? 'app instalada' : 'en el navegador'}
         {hasFully() && ' · Fully Kiosk detectado'}
       </p>
+      <ThisDeviceLock />
       <DisplayForm value={prefs} onChange={(p) => setPrefs(p)} settings={boot.settings} />
       <div className="flex flex-wrap gap-3 border-t border-line pt-5">
         <Button onClick={fs}>Pantalla completa</Button>

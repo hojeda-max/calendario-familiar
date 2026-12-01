@@ -50,6 +50,7 @@ export interface ServerStatus {
   orgVersion?: number;
   photoVersion?: number;
   displayRev?: number;
+  lockRev?: number;
   commandId?: string | null;
   lastSyncedAt: string | null;
   accountsNeedingReauth: number;
@@ -521,7 +522,7 @@ export async function logout() {
   await idbClear();
   await caches?.delete?.('photos').catch(() => {});
   localStorage.removeItem('cf-demo');
-  for (const k of ['cf-display-rev', 'cf-display-pending', 'cf-display-init', 'cf-last-cmd']) localStorage.removeItem(k);
+  for (const k of ['cf-display-rev', 'cf-display-pending', 'cf-display-init', 'cf-last-cmd', 'cf-lock']) localStorage.removeItem(k);
   location.href = '/';
 }
 

@@ -175,3 +175,10 @@ notas de voz suelen traer muletillas y correcciones, así que, si la IA está ac
 Claude Haiku (misma clave y mismo tope diario de 200 consultas; sin costo nuevo). Siempre hay un borrador para
 confirmar. El dictado de listas sigue escuchando entre pausas (se vuelve a arrancar el reconocimiento del navegador
 hasta tocar ■, máximo 3 minutos, y se corta si el navegador termina 3 veces seguidas sin texto).
+
+### 2026-12-01 · PIN por dispositivo: bloqueo en la app, PIN comprobado en el servidor
+El pedido fue que la niñera no vea la app en la tablet de casa. El PIN es opcional y de cada dispositivo (no del
+usuario). Bloqueada, la app tapa todo y solo muestra hora y fecha (o fotos, si se elige). El PIN se comprueba en
+el servidor (hash scrypt y límite de intentos) y un administrador lo puede quitar a distancia si se olvida. Es
+una protección para quien usa la pantalla, no para quien tenga acceso técnico al dispositivo: los datos para usar
+sin conexión siguen guardados en el navegador, como antes.

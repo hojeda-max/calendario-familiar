@@ -94,7 +94,7 @@ export interface Bootstrap {
   version: number;
   orgVersion?: number;
   googleConfigured: boolean;
-  device?: { display: Record<string, unknown> | null; rev: number };
+  device?: { display: Record<string, unknown> | null; rev: number; lock?: import('./lock').LockConfig };
   photoStorage?: 'bucket' | 'database';
   ai?: boolean;
   aiStatus?: 'none' | 'unchecked' | 'ok' | 'invalid' | 'error';

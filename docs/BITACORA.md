@@ -216,3 +216,21 @@
 - Menú semanal por voz ("el lunes milanesas con puré") no se hizo: se puede sumar con el mismo patrón.
 - Compartir una nota de voz desde WhatsApp (Android) sigue abriendo "Agendar con una frase"; para listas se usa
   "Desde un audio" en Compras o Tareas.
+
+## 2026-12-01 · PIN opcional por dispositivo
+
+### Hecho
+- Cada dispositivo puede tener (o no) su propio PIN de 4 a 8 números, desde Configuración → Este dispositivo.
+  Con PIN, la app arranca bloqueada, se bloquea sola tras 1 a 60 minutos sin uso y tiene un botón de candado
+  arriba para bloquearla a mano. Bloqueada solo muestra la hora y la fecha (opcional: las fotos del marco, sin
+  el próximo evento ni el texto de las fotos). No se muestran avisos ni se lee en voz alta el resumen del día.
+- Un administrador puede poner, cambiar o quitar el PIN de cualquier dispositivo a distancia (Usuarios y
+  dispositivos → el dispositivo), sin saber el actual; el dispositivo lo aplica en menos de un minuto.
+- En el propio dispositivo, cambiar o quitar el PIN pide el actual. 5 errores seguidos → espera creciente
+  (30 s, 1 min, 2 min… hasta 15 min). Sin conexión se desbloquea con una huella PBKDF2 guardada en el navegador.
+- Migración 6: `sessions.pin_hash` (scrypt), `sessions.lock` (opciones) y `sessions.lock_rev` (en /api/status).
+
+### Verificado
+- 4 pruebas del servidor (`server/test/lock.test.ts`); las 47 anteriores siguen pasando.
+- Prueba en Chromium (`server/test/e2e-lock.ts`): PIN en la tablet, bloqueo a mano, al abrir y tras 1 minuto,
+  PIN incorrecto, sin conexión, quitar y poner a distancia, límite de intentos y PIN de 6 números en el iPhone.
