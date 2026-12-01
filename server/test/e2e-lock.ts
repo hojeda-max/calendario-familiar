@@ -84,6 +84,14 @@ try {
   if (/Tareas|Compras|Calendario|Configuración/.test(visible)) fail('la pantalla de bloqueo deja ver la app: ' + visible);
   await tablet.waitForTimeout(400);
   await tablet.screenshot({ path: `${OUT}/pin-bloqueada-tablet.png` });
+  // Con teclado tampoco se llega a la app de abajo: está inerte.
+  for (let i = 0; i < 6; i++) await tablet.keyboard.press('Tab');
+  const focusBelow = await tablet.evaluate(() => {
+    const a = document.activeElement;
+    return !!a && a !== document.body && !a.closest('[data-testid="lock-screen"]');
+  });
+  if (focusBelow) fail('con Tab se puede enfocar algo debajo de la pantalla de bloqueo');
+  if (!(await tablet.evaluate(() => (document.getElementById('root') as HTMLElement).inert))) fail('la app debería quedar inerte mientras está bloqueada');
   // Los toques no llegan a la app de abajo.
   await tablet.mouse.click(60, 400);
   await tablet.getByText('Ingresá el PIN').waitFor();
@@ -94,6 +102,7 @@ try {
   for (const d of '2580') await key(d); // entra sola al completar los 4 números
   await lock.waitFor({ state: 'detached' });
   if (!(await tablet.getByRole('button', { name: 'Fotos' }).isVisible())) fail('después de desbloquear debería verse la app');
+  if (await tablet.evaluate(() => (document.getElementById('root') as HTMLElement).inert)) fail('al desbloquear la app debería volver a funcionar');
   step('tablet: bloqueo a mano, PIN incorrecto y desbloqueo');
 
   // ---- Al abrir la app ----
@@ -156,7 +165,12 @@ try {
   // ---- Límite de intentos ----
   await tablet.getByRole('button', { name: 'Bloquear ahora' }).click();
   await lock.click();
-  for (let i = 0; i < 5; i++) for (const d of '0000') await key(d);
+  // Se espera la respuesta de cada intento: mientras se comprueba, el teclado no toma números.
+  for (let i = 0; i < 5; i++) {
+    for (const d of '0000') await key(d);
+    await lock.getByRole('alert').filter({ hasText: /PIN incorrecto|Demasiados/ }).waitFor();
+    await tablet.waitForTimeout(150);
+  }
   await lock.getByText(/Demasiados intentos/).waitFor();
   step('tablet: tras 5 errores pide esperar');
   await admin.evaluate(async () => {

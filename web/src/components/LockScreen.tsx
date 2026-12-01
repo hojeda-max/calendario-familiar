@@ -12,10 +12,37 @@ import { usePhotos } from '../lib/photos';
 import { fmtLongDate, localDate, localTime } from '../lib/time';
 import { PhotoFrame } from './Ambient';
 
+/** Mientras está bloqueada, todo lo demás (la app y sus hojas) queda inerte: ni Tab ni Enter llegan abajo. */
+function useInertBehind(locked: boolean) {
+  useEffect(() => {
+    if (!locked) return;
+    const touched = new Set<HTMLElement>();
+    const apply = () => {
+      for (const el of Array.from(document.body.children) as HTMLElement[]) {
+        if (el.querySelector(':scope > [data-testid="lock-screen"]') || el.dataset.testid === 'lock-screen' || el.tagName === 'SCRIPT') continue;
+        if (!el.inert) {
+          el.inert = true;
+          touched.add(el);
+        }
+      }
+    };
+    apply();
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    // Las hojas que se abran mientras tanto (por ejemplo, el resumen del día) también quedan inertes.
+    const mo = new MutationObserver(apply);
+    mo.observe(document.body, { childList: true });
+    return () => {
+      mo.disconnect();
+      touched.forEach((el) => (el.inert = false));
+    };
+  }, [locked]);
+}
+
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
 
 export function LockScreen() {
   const { locked, config } = useLock();
+  useInertBehind(locked);
   if (!locked) return null;
   return createPortal(<Locked showPhotos={config.showPhotos} length={config.length} />, document.body);
 }
@@ -82,9 +109,12 @@ function Locked({ showPhotos, length }: { showPhotos: boolean; length: number | 
       else if (e.key === 'Backspace') press('del');
       else if (e.key === 'Enter') press('ok');
       else if (e.key === 'Escape') setPad(false);
+      // Ninguna tecla llega a la app de abajo (ni a los atajos de las hojas abiertas).
+      if (e.key !== 'Tab') e.preventDefault();
+      e.stopImmediatePropagation();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   });
 
   const open = () => {

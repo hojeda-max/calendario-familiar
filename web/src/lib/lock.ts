@@ -82,8 +82,8 @@ export function applyLockConfig(c: LockConfig, opts: { pin?: string } = {}) {
   if (opts.pin) rememberPin(opts.pin, c.rev);
   // Si lo activaron a distancia, se bloquea ya. Si lo quitaron, se desbloquea.
   const locked = c.enabled ? st.locked || (!was.enabled && !opts.pin) : false;
+  // No se toca el plazo de inactividad: una actualización de fondo no cuenta como uso.
   set({ config: c, locked });
-  if (!locked) touch();
 }
 
 export function lockOnBoot(boot: Bootstrap) {
