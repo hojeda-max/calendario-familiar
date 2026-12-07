@@ -125,6 +125,14 @@ button {
 .safe-top {
   padding-top: env(safe-area-inset-top);
 }
+/* iPhone con la app instalada (iOS 26.1 en adelante): el sistema dibuja una franja esmerilada que baja unos 30 pt
+   por debajo de la barra de estado y desenfoca lo que queda debajo. Se deja ese espacio libre para que la hora,
+   el clima y los botones de arriba no queden detrás. Ver https://bugs.webkit.org/show_bug.cgi?id=301994 */
+@media (max-width: 640px) {
+  [data-ios-app] .safe-top {
+    padding-top: calc(env(safe-area-inset-top) + 32px);
+  }
+}
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom);
 }

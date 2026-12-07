@@ -8,6 +8,9 @@ import { setupDisplay } from './lib/display';
 import { setupPushNavigation } from './lib/push';
 import { setupLock } from './lib/lock';
 
+// App instalada en iPhone/iPad (Agregar a inicio): ver la regla [data-ios-app] en index.css.
+if ((navigator as Navigator & { standalone?: boolean }).standalone === true) document.documentElement.dataset.iosApp = '1';
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
