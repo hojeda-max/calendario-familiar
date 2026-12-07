@@ -285,3 +285,10 @@
 ### Verificado
 - Capturas en iPhone 13 (claro, oscuro y desplazado) y tablet 1280×800 sin cambios. `e2e-org`, `e2e-lock` y
   `e2e-stage4` pasan (en `e2e-org` la fecha ahora se busca dentro de la tarjeta de Fechas).
+
+## 2026-12-07 · Barra de arriba borrosa en el iPhone
+- En el iPhone con la app instalada, iOS 26.1 y posteriores dibujan una franja esmerilada que baja unos 30 pt por
+  debajo de la barra de estado y desenfoca lo que hay detrás (error de WebKit 301994, no lo causa la app). Con la app
+  instalada en un celular (`navigator.standalone`, hasta 640 px) el encabezado deja 32 px más arriba para quedar
+  fuera de esa franja. En Safari común, Android, la tablet y el iPad no cambia nada. Solo se puede comprobar en un
+  iPhone real.
