@@ -13,6 +13,7 @@ import { AgendaView, DayView, MembersView, MonthView, WeekView } from './views';
 import { EventDetail, EventForm, type FormTarget } from './EventSheets';
 import { HomeWidgets } from '../components/HomeWidgets';
 import { PhoneHome } from '../components/PhoneHome';
+import { navigate } from '../lib/router';
 import { useOrg } from '../lib/org';
 import type { SpecialData, SpecialDate } from '../lib/types';
 import { kindInfo, occurrencesInRange } from '../lib/special';
@@ -210,7 +211,16 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col gap-2 px-2 sm:px-0 short:gap-1.5">
       {/* Inicio en celular: tarjeta de hoy y una tarjeta por sección */}
-      {phoneHome && <PhoneHome today={today} now={now} tz={tz} events={events} members={members} onOpen={openEvent} />}
+      {phoneHome && (
+        <PhoneHome today={today} now={now} tz={tz} events={events} members={members}
+          onOpen={openEvent}
+          onCalendar={() => {
+            // El calendario conserva el día que se estaba mirando: desde Inicio se abre siempre en hoy.
+            setAnchor(today);
+            navigate('/calendario');
+          }}
+        />
+      )}
       {!phoneHome && (
         <>
         {/* Barra de herramientas */}

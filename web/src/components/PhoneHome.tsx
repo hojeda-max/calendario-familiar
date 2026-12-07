@@ -22,24 +22,26 @@ import type { MealsData, Member, ShoppingData, SpecialData, TasksData, ViewEvent
 const MAX_TODAY = 5;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function PhoneHome({ today, now, tz, events, members, onOpen }: {
+export function PhoneHome({ today, now, tz, events, members, onOpen, onCalendar }: {
   today: string;
   now: Date;
   tz: string;
   events: ViewEvent[];
   members: Map<number, Member>;
   onOpen: (e: ViewEvent) => void;
+  /** Abre el calendario en el día de hoy. */
+  onCalendar: () => void;
 }) {
   return (
     <div className="scroll-y min-h-0 flex-1 space-y-3 pb-44 pt-1">
-      <TodayCard today={today} now={now} tz={tz} events={events} members={members} onOpen={onOpen} />
+      <TodayCard today={today} now={now} tz={tz} events={events} members={members} onOpen={onOpen} onCalendar={onCalendar} />
       <Sections today={today} now={now} tz={tz} events={events} />
     </div>
   );
 }
 
 // ---------------- Hoy ----------------
-function TodayCard({ today, now, tz, events, members, onOpen }: Omit<Parameters<typeof PhoneHome>[0], 'onCreate'>) {
+function TodayCard({ today, now, tz, events, members, onOpen, onCalendar }: Parameters<typeof PhoneHome>[0]) {
   const nowMin = minutesOfDay(now, tz);
   const byDay = useMemo(() => eventsByDay(events, range(today, 15)), [events, today]);
   const all = byDay.get(today) ?? [];
@@ -89,7 +91,7 @@ function TodayCard({ today, now, tz, events, members, onOpen }: Omit<Parameters<
         )}
       </div>
 
-      <button className="mt-3 flex min-h-11 w-full items-center justify-between rounded-2xl px-1 text-base font-bold text-accent" onClick={() => navigate('/calendario')}>
+      <button className="mt-3 flex min-h-11 w-full items-center justify-between rounded-2xl px-1 text-base font-bold text-accent" onClick={onCalendar}>
         <span>{more > 0 ? `${plural(more, 'evento más', 'eventos más')} hoy` : 'Ver el calendario'}</span>
         <ChevronRight size={22} aria-hidden />
       </button>
