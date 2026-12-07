@@ -271,3 +271,17 @@
 - 4 pruebas del servidor (`server/test/lock.test.ts`); las 47 anteriores siguen pasando.
 - Prueba en Chromium (`server/test/e2e-lock.ts`): PIN en la tablet, bloqueo a mano, al abrir y tras 1 minuto,
   PIN incorrecto, sin conexión, quitar y poner a distancia, límite de intentos y PIN de 6 números en el iPhone.
+
+## 2026-12-07 · Nuevo inicio en el celular
+
+### Hecho
+- `web/src/components/PhoneHome.tsx`: en el celular vertical, Inicio muestra la tarjeta **Hoy** (eventos del día con
+  el color y el avatar de cada integrante, "Ahora" en el que está en curso; los terminados no ocupan lugar; si no
+  queda nada, el próximo evento) y una tarjeta por sección activa con su resumen: Calendario (eventos de los
+  próximos 7 días), Tareas (para hoy y atrasadas), Compras (cosas por comprar), Menú (almuerzo y cena de hoy),
+  Fechas (la próxima), Rutinas (avance y estrellas del momento del día), Fotos y Asistente.
+- Tablet, iPad y celular horizontal no cambian.
+
+### Verificado
+- Capturas en iPhone 13 (claro, oscuro y desplazado) y tablet 1280×800 sin cambios. `e2e-org`, `e2e-lock` y
+  `e2e-stage4` pasan (en `e2e-org` la fecha ahora se busca dentro de la tarjeta de Fechas).

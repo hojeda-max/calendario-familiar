@@ -12,6 +12,7 @@ import { Avatar, Button, Sheet, Toggle } from '../components/ui';
 import { AgendaView, DayView, MembersView, MonthView, WeekView } from './views';
 import { EventDetail, EventForm, type FormTarget } from './EventSheets';
 import { HomeWidgets } from '../components/HomeWidgets';
+import { PhoneHome } from '../components/PhoneHome';
 import { useOrg } from '../lib/org';
 import type { SpecialData, SpecialDate } from '../lib/types';
 import { kindInfo, occurrencesInRange } from '../lib/special';
@@ -204,113 +205,113 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
     tz,
   };
 
+  const phoneHome = home && phone;
   return (
     <div className="relative flex min-h-0 flex-1 flex-col gap-2 px-2 sm:px-0 short:gap-1.5">
-      {/* Barra de herramientas */}
-      <div className="flex flex-wrap items-center gap-2 short:gap-1.5">
-        <div className="flex flex-1 items-center justify-between gap-1 rounded-2xl bg-surface p-1 shadow-soft sm:flex-none short:p-0.5">
-          <button className="grid h-12 w-12 place-items-center rounded-xl active:bg-surface-2 short:h-10 short:w-10" onClick={() => setAnchor((a) => step(view, a, -1))} aria-label="Anterior">
-            <ChevronLeft size={28} />
+      {/* Inicio en celular: tarjeta de hoy y una tarjeta por sección */}
+      {phoneHome && <PhoneHome today={today} now={now} tz={tz} events={events} members={members} onOpen={openEvent} />}
+      {!phoneHome && (
+        <>
+        {/* Barra de herramientas */}
+        <div className="flex flex-wrap items-center gap-2 short:gap-1.5">
+          <div className="flex flex-1 items-center justify-between gap-1 rounded-2xl bg-surface p-1 shadow-soft sm:flex-none short:p-0.5">
+            <button className="grid h-12 w-12 place-items-center rounded-xl active:bg-surface-2 short:h-10 short:w-10" onClick={() => setAnchor((a) => step(view, a, -1))} aria-label="Anterior">
+              <ChevronLeft size={28} />
+            </button>
+            <button
+              className={`h-12 rounded-xl px-4 text-lg font-extrabold short:h-10 short:px-3 ${anchor === today ? 'text-ink-3' : 'bg-accent-soft text-accent'}`}
+              onClick={() => setAnchor(today)}
+            >
+              Hoy
+            </button>
+            <button className="grid h-12 w-12 place-items-center rounded-xl active:bg-surface-2 short:h-10 short:w-10" onClick={() => setAnchor((a) => step(view, a, 1))} aria-label="Siguiente">
+              <ChevronRight size={28} />
+            </button>
+          </div>
+          <button className="relative order-first flex min-h-12 w-full min-w-0 items-center gap-2 rounded-2xl px-2 text-left sm:order-none sm:w-auto sm:flex-1 short:min-h-10" onClick={() => dateInput.current?.showPicker?.() ?? dateInput.current?.click()}>
+            <span className="truncate text-xl font-extrabold sm:text-2xl short:!text-lg">{title(view, anchor, phone)}</span>
+            <CalendarSearch size={20} className="shrink-0 text-ink-3" aria-hidden />
+            <input
+              ref={dateInput}
+              type="date"
+              className="pointer-events-none absolute inset-0 opacity-0"
+              tabIndex={-1}
+              aria-label="Elegir fecha"
+              value={anchor}
+              onChange={(e) => e.target.value && setAnchor(e.target.value)}
+            />
+          </button>
+          {!home && (
+            <div className="no-scrollbar order-last flex w-full overflow-x-auto rounded-2xl bg-surface p-1 shadow-soft lg:order-none lg:w-auto">
+              {VIEWS.map((v) => (
+                <button
+                  key={v.id}
+                  onClick={() => setPrefs({ view: v.id })}
+                  className={`h-11 flex-1 whitespace-nowrap rounded-xl px-3 text-base font-bold transition short:h-9 ${view === v.id ? 'bg-accent text-accent-ink' : 'text-ink-2'}`}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            onClick={() => setFilters(true)}
+            className="relative grid h-14 w-14 place-items-center rounded-2xl bg-surface shadow-soft active:scale-95 short:h-11 short:w-11"
+            aria-label="Filtrar integrantes y calendarios"
+          >
+            <SlidersHorizontal size={24} />
+            {filterCount > 0 && <span className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-accent text-xs font-bold text-accent-ink">{filterCount}</span>}
           </button>
           <button
-            className={`h-12 rounded-xl px-4 text-lg font-extrabold short:h-10 short:px-3 ${anchor === today ? 'text-ink-3' : 'bg-accent-soft text-accent'}`}
-            onClick={() => setAnchor(today)}
+            onClick={() => setQuick(true)}
+            className="hidden h-14 w-14 place-items-center rounded-2xl bg-accent-soft text-accent shadow-soft active:scale-95 sm:grid short:h-11 short:w-11"
+            aria-label="Agendar con una frase"
+            title="Agendar con una frase (escribir o dictar)"
           >
-            Hoy
+            <WandSparkles size={26} />
           </button>
-          <button className="grid h-12 w-12 place-items-center rounded-xl active:bg-surface-2 short:h-10 short:w-10" onClick={() => setAnchor((a) => step(view, a, 1))} aria-label="Siguiente">
-            <ChevronRight size={28} />
-          </button>
+          <span className="hidden sm:block">
+            <Button kind="primary" className="h-14 short:h-11" onClick={() => setForm({ ev: null, scope: 'single', date: defaultDate })}>
+              <Plus size={24} /> Evento
+            </Button>
+          </span>
         </div>
-        <button className="relative order-first flex min-h-12 w-full min-w-0 items-center gap-2 rounded-2xl px-2 text-left sm:order-none sm:w-auto sm:flex-1 short:min-h-10" onClick={() => dateInput.current?.showPicker?.() ?? dateInput.current?.click()}>
-          <span className="truncate text-xl font-extrabold sm:text-2xl short:!text-lg">{title(view, anchor, phone)}</span>
-          <CalendarSearch size={20} className="shrink-0 text-ink-3" aria-hidden />
-          <input
-            ref={dateInput}
-            type="date"
-            className="pointer-events-none absolute inset-0 opacity-0"
-            tabIndex={-1}
-            aria-label="Elegir fecha"
-            value={anchor}
-            onChange={(e) => e.target.value && setAnchor(e.target.value)}
-          />
-        </button>
-        {!home && (
-          <div className="no-scrollbar order-last flex w-full overflow-x-auto rounded-2xl bg-surface p-1 shadow-soft lg:order-none lg:w-auto">
-            {VIEWS.map((v) => (
-              <button
-                key={v.id}
-                onClick={() => setPrefs({ view: v.id })}
-                className={`h-11 flex-1 whitespace-nowrap rounded-xl px-3 text-base font-bold transition short:h-9 ${view === v.id ? 'bg-accent text-accent-ink' : 'text-ink-2'}`}
-              >
-                {v.label}
-              </button>
-            ))}
+
+        {/* Filtro rápido por integrante (y, en Inicio, los widgets a continuación) */}
+        {!phone && boot.members.length > 0 && (
+          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 short:hidden">
+            {boot.members.map((m) => {
+              const off = hiddenMembers.has(m.id);
+              return (
+                <button
+                  key={m.id}
+                  onClick={() => setPrefs({ hiddenMembers: off ? prefs.hiddenMembers.filter((x) => x !== m.id) : [...prefs.hiddenMembers, m.id] })}
+                  className={`${colorClass(m.color)} inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-4 text-base font-bold transition ${off ? 'opacity-40 grayscale' : ''}`}
+                  style={{ background: 'var(--m-soft)', color: 'var(--m-ink)' }}
+                  aria-pressed={!off}
+                >
+                  <Avatar member={m} size={32} /> {m.name}
+                </button>
+              );
+            })}
+            {home && <HomeWidgets today={today} lead={<span className="mx-1 w-px shrink-0 self-stretch bg-line" aria-hidden />} />}
           </div>
         )}
-        <button
-          onClick={() => setFilters(true)}
-          className="relative grid h-14 w-14 place-items-center rounded-2xl bg-surface shadow-soft active:scale-95 short:h-11 short:w-11"
-          aria-label="Filtrar integrantes y calendarios"
+
+        <div
+          className={`flex min-h-0 flex-1 flex-col ${view === 'month' ? 'short:min-h-[26rem]' : view === 'agenda' ? '' : 'short:min-h-[15rem]'}`}
+          onTouchStart={onTouchStart}
+          onTouchEnd={onTouchEnd}
         >
-          <SlidersHorizontal size={24} />
-          {filterCount > 0 && <span className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-accent text-xs font-bold text-accent-ink">{filterCount}</span>}
-        </button>
-        <button
-          onClick={() => setQuick(true)}
-          className="hidden h-14 w-14 place-items-center rounded-2xl bg-accent-soft text-accent shadow-soft active:scale-95 sm:grid short:h-11 short:w-11"
-          aria-label="Agendar con una frase"
-          title="Agendar con una frase (escribir o dictar)"
-        >
-          <WandSparkles size={26} />
-        </button>
-        <span className="hidden sm:block">
-          <Button kind="primary" className="h-14 short:h-11" onClick={() => setForm({ ev: null, scope: 'single', date: defaultDate })}>
-            <Plus size={24} /> Evento
-          </Button>
-        </span>
-      </div>
-
-      {/* Inicio en celular: widgets (tareas, comidas, cuentas regresivas) en su propia fila */}
-      {home && phone && (
-        <div className="no-scrollbar -mx-2 flex gap-2 overflow-x-auto px-2 pb-1">
-          <HomeWidgets today={today} />
+          {view === 'week' && <WeekView {...common} />}
+          {view === 'month' && <MonthView {...common} />}
+          {view === 'day' && <DayView {...common} startHour={getPrefs().dayViewStart} />}
+          {view === 'agenda' && <AgendaView {...common} />}
+          {view === 'members' && <MembersView {...common} />}
+          {boot.calendars.filter((c) => c.enabled).length === 0 && <EmptyCalendarsHint />}
         </div>
+        </>
       )}
-
-      {/* Filtro rápido por integrante (y, en Inicio, los widgets a continuación) */}
-      {!phone && boot.members.length > 0 && (
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 short:hidden">
-          {boot.members.map((m) => {
-            const off = hiddenMembers.has(m.id);
-            return (
-              <button
-                key={m.id}
-                onClick={() => setPrefs({ hiddenMembers: off ? prefs.hiddenMembers.filter((x) => x !== m.id) : [...prefs.hiddenMembers, m.id] })}
-                className={`${colorClass(m.color)} inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-4 text-base font-bold transition ${off ? 'opacity-40 grayscale' : ''}`}
-                style={{ background: 'var(--m-soft)', color: 'var(--m-ink)' }}
-                aria-pressed={!off}
-              >
-                <Avatar member={m} size={32} /> {m.name}
-              </button>
-            );
-          })}
-          {home && <HomeWidgets today={today} lead={<span className="mx-1 w-px shrink-0 self-stretch bg-line" aria-hidden />} />}
-        </div>
-      )}
-
-      <div
-        className={`flex min-h-0 flex-1 flex-col ${view === 'month' ? 'short:min-h-[26rem]' : view === 'agenda' ? '' : 'short:min-h-[15rem]'}`}
-        onTouchStart={onTouchStart}
-        onTouchEnd={onTouchEnd}
-      >
-        {view === 'week' && <WeekView {...common} />}
-        {view === 'month' && <MonthView {...common} />}
-        {view === 'day' && <DayView {...common} startHour={getPrefs().dayViewStart} />}
-        {view === 'agenda' && <AgendaView {...common} />}
-        {view === 'members' && <MembersView {...common} />}
-        {boot.calendars.filter((c) => c.enabled).length === 0 && <EmptyCalendarsHint />}
-      </div>
 
       {/* Botones flotantes en celular */}
       <button
