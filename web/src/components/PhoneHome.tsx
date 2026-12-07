@@ -74,7 +74,7 @@ function TodayCard({ today, now, tz, events, members, onOpen }: Omit<Parameters<
 
       <div className="space-y-2">
         {shown.map((e) => (
-          <TodayRow key={e.id} e={e} m={memberOf(e, members)} now={e.all_day ? false : e.startMin <= nowMin && (e.endDay !== today || e.endMin > nowMin) && e.startDay <= today} today={today} onOpen={onOpen} />
+          <TodayRow key={e.id} e={e} m={memberOf(e, members)} now={!e.all_day && (e.startDay < today || e.startMin <= nowMin) && (e.endDay > today || e.endMin > nowMin)} today={today} onOpen={onOpen} />
         ))}
         {!pending.length && (
           <div className="rounded-2xl bg-surface px-4 py-3">

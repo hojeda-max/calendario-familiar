@@ -137,7 +137,9 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
   }, [detail, form, editSpecial, tz]);
   useIdle(prefs.returnToTodayMin, backToToday);
 
-  const [rs, re] = rangeFor(view, anchor);
+  const phoneHome = home && phone;
+  // El inicio del celular siempre muestra hoy, aunque el calendario haya quedado en otro mes.
+  const [rs, re] = rangeFor(view, phoneHome ? today : anchor);
   const events = useMemo(() => {
     if (!showSpecial || !special?.items.length) return calEvents;
     // Un evento destacado con cuenta regresiva ya está en el calendario: no se repite.
@@ -205,7 +207,6 @@ export function CalendarScreen({ home = false }: { home?: boolean }) {
     tz,
   };
 
-  const phoneHome = home && phone;
   return (
     <div className="relative flex min-h-0 flex-1 flex-col gap-2 px-2 sm:px-0 short:gap-1.5">
       {/* Inicio en celular: tarjeta de hoy y una tarjeta por sección */}
