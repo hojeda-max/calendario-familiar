@@ -206,3 +206,12 @@ usuario). Bloqueada, la app tapa todo y solo muestra hora y fecha (o fotos, si s
 el servidor (hash scrypt y límite de intentos) y un administrador lo puede quitar a distancia si se olvida. Es
 una protección para quien usa la pantalla, no para quien tenga acceso técnico al dispositivo: los datos para usar
 sin conexión siguen guardados en el navegador, como antes.
+
+### 2026-12-07 · Inicio distinto en el celular
+Hernán trajo como referencia otra app familiar. Se tomaron dos ideas, solo para el celular vertical (hasta 640 px de
+ancho): una tarjeta grande de **hoy** arriba y, debajo, una tarjeta por sección con un resumen ("6 cosas por
+comprar", "4 para hoy · 1 atrasada"). La tablet y el iPad siguen con la semana, porque se miran de lejos. Se usan los
+colores propios: los eventos llevan el color del integrante (barra y avatar) y los textos van en tinta oscura o
+`ink-2`, nunca gris claro sobre pastel. Los íconos de sección van todos en el color de acento, para no confundirlos
+con los colores de las personas. En el celular las tarjetas reemplazan a los widgets de inicio, así que los
+interruptores de Configuración → General → Pantalla de inicio solo cambian la tablet.

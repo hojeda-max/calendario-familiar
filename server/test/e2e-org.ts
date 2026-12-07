@@ -231,7 +231,7 @@ try {
   await tablet.getByText('Configuración guardada').waitFor();
 
   await phone.goto(BASE + '/');
-  await phone.getByText('Cumple de Magnolia', { exact: true }).waitFor({ timeout: 40000 });
+  await phone.getByText(/Cumple de Magnolia/).first().waitFor({ timeout: 40000 });
   await phone.waitForTimeout(300);
   await phone.screenshot({ path: `${OUT}/inicio-celular.png` });
   await phone.goto(BASE + '/tareas');
